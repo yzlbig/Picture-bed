@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/><title>Qwen3-Omni 多模态推理｜六项性能优化</title><style>
+*{box-sizing:border-box}html{scroll-padding-top:20px}body{margin:0;background:#f4f6f6;color:#192f3f;font:17px/1.85 "Microsoft YaHei",sans-serif}main{margin:0 auto;max-width:1360px;display:grid;grid-template-columns:225px minmax(0,1fr);gap:32px;padding:32px}article{min-width:0}aside{position:sticky;top:22px;align-self:start;max-height:94vh;overflow:auto;padding-top:12px}aside b{display:block;padding:0 12px 16px;letter-spacing:1px}aside a{display:block;padding:7px 10px;color:#354d59;border-radius:7px;font-size:15px;text-decoration:none}aside a.on,aside a:hover{color:white;background:#125b60}em{font:600 13px/1.6 Consolas,monospace;letter-spacing:1px;color:#09796e;margin-right:13px}aside a.on em,aside a:hover em,header em{color:#80e5c4}
+section,header{background:#fff;padding:38px 46px;margin-bottom:22px;border:1px solid #dde5e7;border-radius:14px}header{background:#102e40;color:#fff;border:none;padding:44px 46px}header p{margin-bottom:0;color:#c1d8df}h1,h2,h3{line-height:1.43;letter-spacing:-.02em}h1{font-size:clamp(28px,3.2vw,47px);margin:20px 0}h2{font-size:29px;margin:6px 0 24px}h3{font-size:21px;margin-top:33px}a{color:#006b71;text-underline-offset:4px;overflow-wrap:anywhere}strong{color:#0a645d}p,li,td{overflow-wrap:anywhere}p{margin:16px 0}li{margin:9px 0}.scroll{overflow:auto;margin:20px 0}table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.68;min-width:580px}th,td{padding:14px 15px;border-bottom:1px solid #dce6e7;text-align:left;vertical-align:top}td:first-child{font-weight:bold;width:23%}th{white-space:nowrap;background:#16465a;color:white}tr:nth-child(even){background:#f3f7f8}code{font: .91em/1.65 Consolas,monospace;color:#8d4422;background:#faf1e9;overflow-wrap:anywhere}pre{overflow:auto;background:#112e3f;color:#deebed;padding:18px;border-radius:8px;line-height:1.5}pre code{color:inherit;background:none;font-size:14px}pre i{display:inline-block;width:40px;color:#83afb9}details{border-top:1px solid #d9e6e9}summary{font-size:14px;font-weight:bold;cursor:pointer;color:#1a6373;padding:13px 0;overflow-wrap:anywhere}.add{color:#8ff0c0}.del{color:#ffae98}.range{color:#97b5d0}.flow,.inputs{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:20px 0}.flow div{background:#e4f3ee;text-align:center;flex:1;padding:12px;min-width:105px;font-size:15px;font-weight:bold;color:#185953;border-radius:7px}.calc{padding:22px;background:#e9f5f1;border-radius:10px;margin:24px 0}.calc span,small{font-size:14px;color:#446266}small{display:block;margin-top:12px}output{display:block;font-size:18px;color:#07564e;font-weight:bold}select,button{border:1px solid #afc8c6;border-radius:6px;background:white;color:#13475b;padding:7px;font:inherit;font-size:15px;cursor:pointer}button{margin:16px 8px 0}body.wide main{display:block;max-width:1260px}body.wide aside{display:none}body.wide{font-size:21px}body.wide table{font-size:18px}body.wide #back{display:block;position:fixed;top:10px;right:10px}#back{display:none}
+@media(max-width:900px){main{display:block;padding:12px}aside{position:static;margin-bottom:18px}aside a{display:inline-block}section,header{padding:24px 18px}h2{font-size:24px}}
+@media print{main{display:block;padding:0}aside,button,details{display:none}section{break-before:page;padding:0;border:0}section:first-of-type{break-before:auto}body,table{font-size:11pt;background:white}tr,h2,h3,pre{break-inside:avoid}pre{white-space:pre-wrap}*{print-color-adjust:exact}.scroll{overflow:visible}table{min-width:0}}
+</style><style>
+:root{--r:#b3131b;--t:#161616;--b:#a4a4a4;--g:#7c7c7c}
+body{background:#fff;color:var(--t);font-family:"Microsoft YaHei","微软雅黑",sans-serif}
+#overview{margin:0 auto;position:relative;overflow:hidden;width:100%;max-width:1920px;container-type:inline-size}
+#sheet{width:1280px;height:720px;position:relative;font:13px/1.26 "Microsoft YaHei",sans-serif;color:var(--t);transform-origin:top left}
+#sheet a{text-decoration:none;color:inherit;display:block}
+#sheet a:hover,#sheet a:focus-visible{color:var(--r);background:#fff5f5;outline:1px solid var(--r)}
+#sheet h1{position:absolute;top:8px;left:26px;font-size:28px;line-height:40px;margin:0;letter-spacing:0;color:var(--r)}
+#sheet h2{font-size:18px;line-height:24px;margin:0;color:var(--r);letter-spacing:0}
+#sheet .strip{position:absolute;top:54px;left:24px;width:1230px;height:44px;display:flex;background:#f0f0f0;align-items:center;gap:12px}
+.strip>strong{display:grid;place-items:center;color:white;background:var(--r);width:84px;height:44px;font-size:16px}
+.strip b{display:block;font-size:16px;line-height:22px}
+#outline{position:absolute;top:115px;left:24px;width:169px;height:561px;border:1px solid var(--b);padding:7px 10px}
+#outline .sub{border-top:1px solid #d4d4d4;margin:6px 0 8px;padding-top:10px;font-weight:bold;font-size:14px}
+#outline a{line-height:24px;font-size:12.5px}#outline .sub:not(:first-of-type){margin-top:15px}
+#outline b{display:block;margin:9px 0 3px}#sheet .block{position:absolute}
+#sheet .box{border:1px solid var(--b);height:167px;padding:6px 8px}
+#sheet .desc{font-size:11.5px;line-height:16px;color:#333;margin:0 0 3px}
+#sheet .steps{display:grid;grid-template-columns:1fr 1fr;gap:19px 28px;position:relative}
+#sheet .steps b{position:relative;border:1px solid #b5b5b5;font-size:12px;text-align:center;line-height:23px;white-space:nowrap}
+#sheet .steps b:nth-child(3){grid-column:2;grid-row:2}
+#sheet .steps b:last-child{grid-column:1;grid-row:2}
+#sheet .steps b:after{content:'';position:absolute;pointer-events:none}
+#sheet .steps b:first-child:after,#sheet .steps b:nth-child(3):after,#sheet .wire{background:var(--g);height:9px;clip-path:polygon(0 44%,calc(100% - 8px) 44%,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,calc(100% - 8px) 56%,0 56%)}
+#sheet .steps b:first-child:after{width:28px;top:7px;left:calc(100% + 1px)}
+#sheet .steps b:nth-child(3):after{width:28px;top:7px;right:calc(100% + 1px);transform:rotate(180deg)}
+#sheet .steps b:nth-child(2):after{width:9px;left:calc(50% - 4px);height:19px;top:24px;background:var(--g);clip-path:polygon(44% 0,56% 0,56% 60%,100% 60%,50% 100%,0 60%,44% 60%)}
+#sheet .result{margin-top:5px;font-size:12.5px;line-height:16px}
+#sheet .memo{padding:6px 3px 0;font-size:13px;line-height:1.3}
+#sheet .memo b,#sheet .mark,#sheet .metric b{color:var(--r)}
+#sheet .key .box,#sheet .steps .mark{border-color:var(--r)}
+#sheet .wire{position:absolute;pointer-events:none}
+#sheet .metric{display:flex;justify-content:space-between;font-weight:bold;border-top:1px solid #ccc;line-height:26px;font-size:14px}
+#sheet .turn{position:absolute;top:460px;left:278px;width:187px;text-align:center;background:#fff;padding:6px}
+#sheet .return{position:absolute;left:209px;top:250px;width:324px;height:233px;border-left:1px solid var(--g);border-bottom:1px solid var(--g)}
+#sheet .outer{position:absolute;top:198px;left:1241px;width:20px;height:300px;border-top:1px solid var(--g);border-right:1px solid var(--g)}
+#sheet footer{position:absolute;left:24px;width:1230px;top:688px;border-top:1px solid var(--r);font-size:11.5px;padding:6px 2px;color:#545454;display:flex;justify-content:space-between}
+#sheet footer a{font-weight:bold;color:var(--r)}
+main{max-width:1600px;grid-template-columns:210px minmax(0,1fr);gap:3%;padding:24px 2%}aside{border:1px solid var(--b);padding:9px}aside b,em,h2,strong,summary,a,output,h3{color:var(--r)}
+aside a{border-radius:0;color:#161616;padding:7px 6px}
+aside a.on,aside a:hover{background:#f0f0f0;color:var(--r);font-weight:bold}
+aside a.on em,aside a:hover em{color:var(--r)}
+section{border:0;border-radius:0;border-bottom:1px solid var(--r);padding:0 0 32px;margin:0 0 42px}
+section>em{background:var(--r);color:white;padding:5px 12px;display:inline-block;font:700 15px "Microsoft YaHei";letter-spacing:0}
+h2{font-size:27px;margin-top:11px}h3{font-size:20px}section h2{letter-spacing:0}
+th{background:#f0f0f0;color:var(--t);border-top:2px solid var(--r)}
+th,td{border-bottom:1px solid #ccc}tr:nth-child(even){background:white}
+.calc,.flow div,button,select,pre{border-radius:0;border:1px solid #aaa;background:white;color:#161616}
+.flow div{font-size:16px}.calc{border-color:var(--r)}.calc span,small{color:#545454}
+code{color:#92202a;background:#f6f6f6}pre{background:#f7f7f7;color:#161616;border-left:3px solid var(--r)}
+pre i,.range{color:#666}.del{color:#a00}.add{color:#065b31}
+details{border-color:#ccc}summary:hover,button:hover{background:#f0f0f0}
+#home{position:fixed;bottom:14px;right:16px;font-size:14px;background:white;z-index:3;text-decoration:none;border:1px solid var(--r);padding:4px 10px}
+body:not(.below) #home{display:none}body.wide #overview{display:none}body.wide #back{z-index:4}
+@media(max-width:890px){#overview{overflow-x:auto}main{display:block}aside{margin:12px 0}aside a{display:inline-block}section{padding-top:12px}#home{bottom:6px}h2{font-size:23px}}
+@media print{#overview{break-after:page}#home{display:none!important}main{display:block}section{margin:0}#sheet{transform-origin:top left}body.wide #overview{display:block}#back{display:none!important}#sheet footer a{display:none}}
+</style><style>
+#sheet h1{font-size:29px;line-height:43px}#sheet .strip{height:53px;top:60px;font-size:14px;line-height:22px}#sheet .strip>strong{height:53px;width:105px;font-size:18px}#sheet .strip b{font-size:18px;line-height:24px}
+.story{position:absolute;left:26px;right:26px;top:133px;display:grid;grid-template-columns:292px 1fr;column-gap:40px;grid-template-rows:140px 219px 160px;font-size:17px;line-height:1.55}
+#sheet .story h2{font-size:21px;line-height:30px}#sheet .story p{margin:9px 0 0}.topic{padding-right:9px}.story>*{border-bottom:1px solid #c9c9c9;padding-top:17px}.story>*:nth-child(-n+2){padding-top:7px}.story>*:nth-last-child(-n+2){border-bottom:0}
+.pathrow,.row,.merged{display:flex;align-items:center;text-align:center;font-weight:bold}.pathrow{padding-bottom:16px}.pathrow>div{flex:1;border:1px solid #a4a4a4;padding:12px 0;font-size:20px}.pathrow small{margin-top:3px;font-weight:400;font-size:16px;color:#444}.story i{font:normal 28px Arial;color:#777;display:block;width:47px}
+.row{display:grid;grid-template-columns:76px 121px 42px 135px 1fr 42px 192px;margin:4px 0 13px;font-size:16px}.row b{text-align:left;font-size:19px}.row span,.focus{border:1px solid #a4a4a4;padding:8px 0}.row i{width:42px}.row .focus,.row .bridge{margin-left:18px}.row .focus{border-color:var(--r);color:var(--r)}.bridge{font-weight:normal;color:#555;font-size:15px;border-bottom:1px solid #aaa}
+#sheet .compare p{margin-top:17px}.merged{margin:6px 0 14px;font-size:19px}.merged b{color:var(--r);padding-right:20px}.merged span{border:1px solid var(--r);padding:9px 30px;font:700 20px Consolas;flex:1}
+#sheet footer{font-size:13px;top:680px;padding-top:9px}#source{width:96%;margin:auto;max-width:1650px;padding-bottom:24px}#source>details>summary{font-size:17px;padding:15px 5px}#source pre{white-space:pre-wrap}#source #extra pre{white-space:pre}#sheet .review p b{color:var(--r)}
+@media print{#source,#home{display:none!important}}
+</style><style>
+#oldsheet{width:1280px;height:720px;position:relative;font:13px/1.26 "Microsoft YaHei",sans-serif;color:var(--t);transform-origin:top left}
+#oldsheet a{text-decoration:none;color:inherit;display:block}
+#oldsheet a:hover,#oldsheet a:focus-visible{color:var(--r);background:#fff5f5;outline:1px solid var(--r)}
+#oldsheet h1{position:absolute;top:8px;left:26px;font-size:28px;line-height:40px;margin:0;letter-spacing:0;color:var(--r)}
+#oldsheet h2{font-size:18px;line-height:24px;margin:0;color:var(--r);letter-spacing:0}
+#oldsheet .strip{position:absolute;top:54px;left:24px;width:1230px;height:44px;display:flex;background:#f0f0f0;align-items:center;gap:12px}#oldsheet .block{position:absolute}
+#oldsheet .box{border:1px solid var(--b);height:167px;padding:6px 8px}
+#oldsheet .desc{font-size:11.5px;line-height:16px;color:#333;margin:0 0 3px}
+#oldsheet .steps{display:grid;grid-template-columns:1fr 1fr;gap:19px 28px;position:relative}
+#oldsheet .steps b{position:relative;border:1px solid #b5b5b5;font-size:12px;text-align:center;line-height:23px;white-space:nowrap}
+#oldsheet .steps b:nth-child(3){grid-column:2;grid-row:2}
+#oldsheet .steps b:last-child{grid-column:1;grid-row:2}
+#oldsheet .steps b:after{content:'';position:absolute;pointer-events:none}
+#oldsheet .steps b:first-child:after,#oldsheet .steps b:nth-child(3):after,#oldsheet .wire{background:var(--g);height:9px;clip-path:polygon(0 44%,calc(100% - 8px) 44%,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,calc(100% - 8px) 56%,0 56%)}
+#oldsheet .steps b:first-child:after{width:28px;top:7px;left:calc(100% + 1px)}
+#oldsheet .steps b:nth-child(3):after{width:28px;top:7px;right:calc(100% + 1px);transform:rotate(180deg)}
+#oldsheet .steps b:nth-child(2):after{width:9px;left:calc(50% - 4px);height:19px;top:24px;background:var(--g);clip-path:polygon(44% 0,56% 0,56% 60%,100% 60%,50% 100%,0 60%,44% 60%)}
+#oldsheet .result{margin-top:5px;font-size:12.5px;line-height:16px}
+#oldsheet .memo{padding:6px 3px 0;font-size:13px;line-height:1.3}
+#oldsheet .memo b,#oldsheet .mark,#oldsheet .metric b{color:var(--r)}
+#oldsheet .key .box,#oldsheet .steps .mark{border-color:var(--r)}
+#oldsheet .wire{position:absolute;pointer-events:none}
+#oldsheet .metric{display:flex;justify-content:space-between;font-weight:bold;border-top:1px solid #ccc;line-height:26px;font-size:14px}
+#oldsheet .turn{position:absolute;top:460px;left:278px;width:187px;text-align:center;background:#fff;padding:6px}
+#oldsheet .return{position:absolute;left:209px;top:250px;width:324px;height:233px;border-left:1px solid var(--g);border-bottom:1px solid var(--g)}
+#oldsheet .outer{position:absolute;top:198px;left:1241px;width:20px;height:300px;border-top:1px solid var(--g);border-right:1px solid var(--g)}
+#oldsheet footer{position:absolute;left:24px;width:1230px;top:688px;border-top:1px solid var(--r);font-size:11.5px;padding:6px 2px;color:#545454;display:flex;justify-content:space-between}
+#oldsheet footer a{font-weight:bold;color:var(--r)}#oldsheet{transform-origin:top left}#oldsheet footer a{display:none}
+
+#oldsheet h1{font-size:29px;line-height:43px}#oldsheet .strip{height:53px;top:60px;font-size:14px;line-height:22px}#oldsheet .strip>strong{height:53px;width:105px;font-size:18px}#oldsheet .strip b{font-size:18px;line-height:24px}
+#oldsheet .story h2{font-size:21px;line-height:30px}#oldsheet .story p{margin:9px 0 0}
+#oldsheet .compare p{margin-top:17px}
+#oldsheet footer{font-size:13px;top:680px;padding-top:9px}#oldsheet .review p b{color:var(--r)}</style><style>
+#sheet .strip{top:59px;height:55px}#sheet .strip strong{height:55px;width:106px}
+#sheet h1{font-size:28px}#sheet .strip b{font-size:18px}
+#sheet .mm{position:absolute;top:132px;left:25px;width:1229px;color:#161616;font:17px/1.55 "Microsoft YaHei",sans-serif}
+#sheet .mm h2{font-size:21px;line-height:1.45;margin:0 0 8px}
+.route{display:flex;gap:14px;align-items:center;text-align:center}
+.route>div{flex:1;border:1px solid #a4a4a4;padding:9px 4px 10px;font-weight:700;font-size:18px}
+.route i{color:#777;font:normal 27px Arial}
+.route small{color:#444;font-size:15px;margin-top:2px;font-weight:400}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:34px;margin:22px 0 19px}
+.split>div{border-top:2px solid #b3131b;padding:11px 3px 0}
+#sheet .mm p{margin:8px 0 0;line-height:1.55}
+.mm .line{display:flex;align-items:center;gap:10px;margin:12px 0 11px}
+.mm .line b{border:1px solid #aaa;flex:1;font-size:16px;text-align:center;padding:8px 0}
+.mm .line span{color:#777;font-size:22px}
+.mm .line b.hot{color:#b3131b;border-color:#b3131b}
+.mm .pcp{border:1px solid #aaa;padding:11px 16px 13px;display:grid;grid-template-columns:1fr 380px;gap:27px;align-items:center}
+.mm .pcp p{font-size:16px}
+.mm .pcp .pick{text-align:center;border-left:1px solid #bbb;line-height:1.9;font-weight:bold}
+#sheet .mm .trace{margin:16px 0 0;padding:10px 14px;background:#f0f0f0;font-size:16px}
+#sheet .mm .trace b{color:var(--r);margin-right:16px}
+#sheet footer{top:680px}
+#oldview{overflow:hidden;position:relative}
+#oldsheet{transform-origin:top left}
+#source details>p{max-width:1020px}
+#source #mmcode pre{line-height:1.45;font-size:15px}
+#source #mmcode h3{margin:16px 0 0}
+#source #mmcode summary{color:#b3131b}
+#home{display:none}body.below #home{display:block}
+</style><style>
+#sheet h1{font-size:28px;line-height:40px;top:9px}
+#sheet .strip{top:59px;height:54px;font-size:15px}
+#sheet .strip strong{height:54px;width:105px}
+#sheet .strip b{font-size:18px}
+#sheet .surface{position:absolute;top:134px;left:25px;width:1229px;font:17px/1.55 "Microsoft YaHei",sans-serif}
+#sheet .surface h2{font-size:21px;line-height:1.45;margin:0 0 9px}
+#sheet .surface p{margin:9px 0}
+#sheet .pair{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+#sheet .tile{border:1px solid #aaa;padding:14px 16px 10px}
+#sheet .tile.big{border-top:3px solid var(--r);height:239px}
+#sheet .tile.low{height:163px;font-size:16px;padding:10px 13px}
+#sheet .trio{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px}
+#sheet .tile[data-go]{cursor:pointer}#sheet .tile[data-go]:hover,#sheet .tile[data-go]:focus-visible{outline:2px solid var(--r);background:#fffcfc}
+#sheet .tile h2 span{float:right;color:#666;font-size:14px;font-weight:400;line-height:30px}
+#sheet .labelbar{border-bottom:1px solid #aaa;color:#161616;font-weight:700;font-size:17px;padding-bottom:6px;margin-bottom:13px}
+#sheet .labelbar.second{margin-top:16px}
+#sheet .flow5{display:flex;gap:9px;align-items:center;margin:13px 0}
+#sheet .flow5 b{flex:1;text-align:center;padding:9px 3px;border:1px solid #aaa;line-height:1.4;font-size:16px}
+#sheet .flow5 b.red{color:var(--r);border-color:var(--r)}
+#sheet .flow5 i{font:normal 23px Arial;color:#666}
+#sheet .low .formula{padding:5px 0;font-size:16px;text-align:center;font-weight:700;background:#f0f0f0;margin-bottom:8px}
+#sheet .low h2{font-size:19px}
+#sheet .detail5{height:356px;border-top:2px solid var(--r);padding:15px 5px 0}
+#sheet .detail5 p{margin:13px 0;line-height:1.7;font-size:18px}
+#sheet .detail5 .flow5{margin:20px 0 16px}
+#sheet .detail5 .flow5 b{font-size:18px;min-height:52px;display:grid;place-items:center}
+#sheet .detail5 h2{font-size:23px}
+#sheet .lab5{border:1px solid #aaa;border-left:5px solid var(--r);padding:12px 17px;margin-top:18px;line-height:1.55;font-size:17px}
+#sheet .lab5 b{color:var(--r);margin-right:16px}
+#sheet .lab5 p{margin:5px 0}
+#sheet footer{top:668px;display:flex;align-items:center;font-size:13px;height:46px;justify-content:space-between}
+#sheet footer button{font:700 14px "Microsoft YaHei";margin:0;padding:4px 12px;color:#161616;border:1px solid #bbb;background:#fff}
+#sheet footer button:hover,#sheet footer button.sel{background:var(--r);color:white;border-color:var(--r)}
+#sheet footer nav{display:flex;gap:6px}
+#sheet footer a{color:var(--r);padding:4px 0 4px 5px}
+#sheet [hidden]{display:none!important}
+#sheet .tipline{font-size:14px;color:#545454;font-weight:400;float:right}
+#sheet .detail5 .mono{font:600 17px/1.5 Consolas,monospace;display:block;background:#f0f0f0;padding:10px 12px;margin:14px 0}
+#source>details{border-top:1px solid #ccc}
+#source .codefive>summary{font-size:16px}
+#source .codefive pre{white-space:pre-wrap}
+#source .codefive h3{font-size:18px}
+</style><style>
+:root{--nh:clamp(49px,4.2vw,81px)}
+html{scroll-padding-top:calc(var(--nh) + 8px)}
+#topbar{position:sticky;top:0;z-index:18;width:100%;background:white}
+#topinner{height:var(--nh);display:flex;align-items:center;justify-content:space-between;width:96.1%;max-width:1845px;margin:auto;border-bottom:1px solid var(--r);gap:12px;font-size:clamp(13px,1.05vw,20px);white-space:nowrap;color:#555}
+#topbar nav{display:flex;gap:clamp(4px,.48vw,9px);overflow:auto;scrollbar-width:thin;align-items:center}
+#topbar button{margin:0;padding:.31em .82em;border:1px solid #bbb;color:#161616;font:700 clamp(14px,1.15vw,22px)/1.4 "Microsoft YaHei",sans-serif;flex-shrink:0}
+#topbar button:hover,#topbar .sel{color:white;background:var(--r);border-color:var(--r)}
+#topbar a{font-weight:700;color:var(--r);text-decoration:none}
+#sheet{height:665px}
+aside{top:calc(var(--nh) + 10px);max-height:calc(98vh - var(--nh))}
+body.wide #back{top:calc(var(--nh) + 6px)}
+#home{display:none!important}
+@media(max-width:1020px){#topinner span{display:none}}
+@media(max-width:740px){#topbar button{padding:.32em .55em}#topinner{gap:8px}}
+@media print{#topbar{display:none}}
+</style><style>
+#source .explain{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;background:#f4f4f4;border-left:4px solid #b3131b;padding:10px 14px;margin:2px 0 14px}
+#source .explain p{flex-basis:100%;margin:0;font-size:17px;font-weight:700}
+.legend7{display:flex;flex-wrap:wrap;gap:20px;font-size:14px;color:#505050}.legend7 b:first-child{color:#af0a18}.legend7 b:last-child,.suggest b{color:#915000}
+#source .expand7{margin:0 0 0 auto;padding:4px 12px;font-size:14px;color:#a00;cursor:pointer}
+#source .listing7{border:1px solid #ccc;margin:8px 0 22px;background:#fcfcfc;font:15px/1.5 Consolas,monospace;overflow:hidden}
+#source .line7{display:grid;grid-template-columns:52px minmax(0,1fr) 32%;align-items:center;border-left:4px solid transparent;min-height:26px}
+#source .line7:not(.focus7){display:none}
+#source .full7 .line7{display:grid}
+#source .full7 .skip7{display:none}
+#source .line7 i{font:14px Consolas,monospace;color:#777;user-select:none;text-align:right;padding-right:13px}
+#source .line7 code{font:inherit;color:#282828;background:transparent;padding:3px 8px 3px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#source .line7.logic,#source .line7.change,#source .line7.candidate{background:#f1f1f1;border-left-color:#888;border-top:1px solid white}
+#source .line7.logic code{font-weight:bold}
+#source .line7.change{background:#ffeded;border-left-color:#b3131b}
+#source .line7.change code,#source .line7.change b{color:#a30915;font-weight:bold}
+#source .line7.candidate,.suggest{background:#fff4d9;border-left-color:#c27a09}
+#source .line7.candidate code,#source .line7.candidate b{color:#8a4900;font-weight:bold}
+#source .note7{padding:7px 12px;border-left:1px solid #d1d1d1;font:15px/1.5 "Microsoft YaHei",sans-serif;color:#232323;user-select:none}
+.note7 b{margin-right:9px}.skip7{padding-left:25px;color:#717171;line-height:18px}
+.suggest{padding:10px 14px;border-left:4px solid #c27a09}
+@media(max-width:1000px){#source .line7{grid-template-columns:44px minmax(0,1fr)}#source .note7{grid-column:2;border:0;padding:3px 7px 10px 0}#source .line7 code{font-size:14px}}
+</style><style>
+#sheet .surface.sum8{top:126px}
+#sheet .matrix8{display:grid;grid-template-columns:1.02fr 1.08fr 1.08fr 1.03fr 1fr;align-items:center;line-height:1.45;font-size:15.5px}
+#sheet .matrix8>div,#sheet .matrix8>b{padding:0 12px}
+#sheet .head8{height:39px;border-top:2px solid #b3131b;background:#eee;font-size:16px}
+#sheet .rec8{height:69px;border-bottom:1px solid #ccc;cursor:pointer}
+#sheet .top8{height:84px;background:#fff7f6;border-left:3px solid #b3131b}
+#sheet .matrix8 small{margin:2px 0 0;font:14px/1.45 "Microsoft YaHei";color:#505050}
+#sheet .matrix8 b{font-size:16px}
+#sheet .matrix8 strong{font-size:18px;color:#a81119}
+#sheet .top8 strong{font-size:21px}
+#sheet .rec8:hover,#sheet .rec8:focus-visible{background:#f3f3f3;outline:1px solid #b3131b}
+.caption8{font-size:14px;color:#444;margin-top:10px}
+#sheet .detail5{height:350px;padding-top:11px}
+#sheet .detail5 p{font-size:17px;line-height:1.6;margin:11px 0}
+#sheet .detail5 .flow5{margin:14px 0}
+#sheet .gain8{margin-top:11px;border:1px solid #b5b5b5;border-top:2px solid #b3131b}
+.numbers8{display:grid;grid-template-columns:1fr 1fr 1.2fr;align-items:center;padding:12px 0}
+.numbers8>div{padding:0 18px;border-right:1px solid #ccc}.numbers8>div:last-child{border:0}
+.numbers8 b{font:700 21px/1.6 "Microsoft YaHei";color:#b3131b;display:block}
+.numbers8 label{font-size:15px;color:#444}.foot8{padding:10px 16px;background:#f1f1f1;font:16px/1.55 "Microsoft YaHei"}
+#sheet .foot8 a{display:inline;color:#a3111a;text-decoration:underline}
+.bar8{margin:23px 5px 20px 53px}
+.bar8 div{position:relative;height:29px;background:#f2f2f2;margin:6px 0}
+.bar8 span{position:absolute;left:-49px}.bar8 u{position:absolute;height:100%;color:white;background:#555;text-align:center;text-decoration:none;font-weight:bold}
+.bar8 div+div u{background:#b3131b}
+#topinner>span{display:none}
+#topinner #ab{margin-left:auto;margin-right:12px}
+#field8{padding:12px 0 24px}
+#field8 summary{font-size:18px}
+#field8 input{width:100%;font:16px "Microsoft YaHei";padding:8px;border:1px solid #aaa}
+#field8 th,#field8 td{padding:9px;font-size:15px}
+#field8 td:first-child{width:27%}#field8 td:last-child{width:23%;color:#ad1019;font-weight:bold}
+@media(max-width:920px){#topinner #ab{display:none}}
+</style><style>#sheet #v0 .strip b{font-size:19px;line-height:1.5}#sheet .sum8 .rec8{height:74px}#sheet .sum8 .rec8.top8{height:91px}#sheet .sum8 .head8{height:44px}#sheet #v1 .strip b{font-size:18px;line-height:24px;display:block}#sheet #v1 .strip,#sheet #v1 .strip>strong{height:60px}#sheet #v1 .strip{top:56px}#sheet #v1 .mono{font-size:18px;line-height:1.55}#sheet #v1 .mono em{font:inherit;font-size:19px;color:#b6121b;font-style:normal;background:#ffe1de;font-weight:700}#sheet #v1 .detail5 p{font-size:18px;line-height:1.5}#sheet #v1 .detail5 p b{font-size:19px;color:#a91017;line-height:1.65}#sheet #v0 .matrix8{grid-template-columns:1.02fr 1.04fr 1fr 1.06fr 1fr 1.02fr;font-size:16px}
+#sheet #v0 .matrix8>div,#sheet #v0 .matrix8>b{padding:0 9px}
+#sheet #v0 .matrix8 small{display:block;font-size:14.5px;line-height:1.45}
+#sheet #v0 .rec8>div:nth-child(2) b{color:#a20f18;font-size:17px}
+#sheet #v0 .rec8>div:first-child b{font-size:16px}
+#sheet #v0 .top8{border-left:0;box-shadow:inset 3px 0 #b3131b}
+#sheet #v0 .strip b{font-size:18px}</style><body><div id="topbar"><div id="topinner"><nav aria-label="讲义章节"><button data-go="0">总览</button><button data-go="1">1　Attention</button><button data-go="2">2　音频</button><button data-go="3">3　W8A8</button><button data-go="4">4　输出投影</button><button data-go="5">5　MoE</button><button data-go="6">6　EP</button></nav><span>← → 切换　 /　 0 返回总览</span><a href="#field8" id="ab">实测对比 ↓</a><a href="#source" id="see">查看源码 ↓</a></div></div><div id="overview"><div id="sheet"><div class="view" id="v0"><h1>Qwen3-Omni 昇腾推理优化　六项优化分别省了什么？</h1><div class="strip"><strong>优化主线</strong><div><b>先看多模态编码。换算子，省掉每层的长度转换。复用长度表，减少 CPU 等待。再看 Thinker 如何减少访存和跨卡等待。</b></div></div><div class="surface sum8"><div class="matrix8 head8"><b>模块</b><b>优化类型</b><b>优化前</b><b>优化后</b><b>性能收益</b><b>关注指标</b></div><div class="matrix8 rec8 top8" data-go="1" role="button" tabindex="0"><div><b>01　多模态 Attention</b><small>视觉与音频编码</small></div><div><b>算子替换</b><small>减少 CPU 参数转换</small></div><div>FusionAttention<br/>累加长度，再转列表</div><div>FlashAttention Unpad<br/>直接传入每段长度</div><div><strong>290 → 300 TPS</strong><small>社区实测吞吐 +3.45%</small></div><div>编码耗时、TTFT<small>输出吞吐</small></div></div><div class="matrix8 rec8 top8" data-go="2" role="button" tabindex="0"><div><b>02　音频编码器</b><small>分段长度表</small></div><div><b>预计算与跨层复用</b><small>减少回传和同步等待</small></div><div>每层重新计算长度<br/>从 NPU 取回结果</div><div>循环外算一次长度<br/>32 层共用一张表</div><div><strong>32 → 1 次</strong><small>按每层准备一次估算</small></div><div>回传次数、CPU 等待<small>音频编码耗时、TTFT</small></div></div><div class="matrix8 rec8" data-go="3" role="button" tabindex="0"><div><b>03　W8A8 动态量化</b><small>权重与激活</small></div><div><b>低精度计算</b><small>降低显存和访存开销</small></div><div>BF16 权重<br/>每个元素占 2 字节</div><div>权重转 INT8<br/>激活按 token 量化</div><div><strong>2 → 1 字节</strong><small>权重存储减少 50%</small></div><div>峰值显存、TPOT<small>输出吞吐、回答质量</small></div></div><div class="matrix8 rec8" data-go="4" role="button" tabindex="0"><div><b>04　输出投影</b><small>矩阵乘到归一化</small></div><div><b>计算图融合</b><small>让编译器识别融合机会</small></div><div>旧规则漏掉残差处理<br/>整段计算难以匹配</div><div>补上残差处理节点<br/>匹配后调用融合算子</div><div><strong>4 → 1 个图节点</strong><small>匹配成功后少 3 个节点</small></div><div>融合命中次数<small>投影到归一化耗时</small></div></div><div class="matrix8 rec8" data-go="5" role="button" tabindex="0"><div><b>05　MoE 专家计算</b><small>量化专家 MLP</small></div><div><b>算子融合</b><small>减少中间结果读写</small></div><div>GMM1、激活量化、<br/>GMM2 分三步执行</div><div>融合 GMM1、SwiGLU<br/>和量化，再做 GMM2</div><div><strong>3 → 2 次调用</strong><small>少一次算子下发</small></div><div>专家 MLP 耗时<small>HBM 流量、TPOT</small></div></div><div class="matrix8 rec8" data-go="6" role="button" tabindex="0"><div><b>06　EP 跨卡通信</b><small>专家分发与汇集</small></div><div><b>通信重叠与负载均衡</b><small>减少跨卡等待</small></div><div>通信与计算串行<br/>各卡等最慢的专家</div><div>让通信与计算重叠<br/>分散热点专家负载</div><div><strong>8 → 6 ms</strong><small>示例中重叠 2 ms</small></div><div>最慢卡耗时、P99<small>未被计算覆盖的通信耗时</small></div></div></div></div><div class="view" hidden="" id="v1"><h1>01　多模态 Attention 算子替换　换成 Unpad，每层省了哪两步？</h1>
+<div class="strip"><strong>核心变化</strong><div><b>旧版使用 FusionAttention，CPU 每层都要累加长度、转成列表。<br>新版在 A2、A3 上换用 Unpad，直接传入每段长度，省掉这两步。<span style="color:#bc101a">社区测试吞吐量提升了 3.45%。</span></b></div></div>
+<div class="surface"><div class="pair">
+<div class="detail5"><h2>旧版　FusionAttention 接收每段的结束位置</h2>
+<div class="flow5"><b>[100, 60]</b><i>→</i><b class="red">累加并转列表</b><i>→</i><b>[100, 160]</b></div>
+<span class="mono">seq_lens_cpu = <em>list(seq_lens_cpu.cumsum(0))</em><br>npu_fusion_attention(...,<br>　　actual_seq_qlen=seq_lens_cpu, ...)</span>
+<p><b>ACLNN · 通用算子调用接口</b><br>两段音频长 100 和 60 个 token。FusionAttention 要的是结束位置，所以 CPU 先算出 100 和 160。</p></div>
+<div class="detail5"><h2>新版　Unpad 直接接收每段长度</h2>
+<div class="flow5"><b>[100, 60]</b><i>→</i><b class="red">原样传入</b><i>→</i><b>Unpad</b></div>
+<span class="mono"># 直接传入已有的长度张量 [100, 60]<br>_npu_flash_attention_unpad(...,<br>　　<em>seq_len=seq_lens_cpu</em>, ...)</span>
+<p><b>ATB · Transformer 专用加速库</b><br>Unpad 调用 ATB 的编码器注意力算子，直接接收 100 和 60。两种实现处理的都是这 160 个 token。</p></div>
+</div>
+<div class="gain8"><div class="numbers8"><div><label>社区测试吞吐量</label><b>290 → 300 TPS</b></div><div><label>吞吐提升</label><b>+3.45%</b></div><div><label>测试条件</label><b>1080P · 并发 22</b></div></div>
+<div class="foot8"><b><a href="https://github.com/vllm-project/vllm-ascend/pull/8671" rel="noopener" target="_blank">PR #8671 ↗</a></b>　<b>为什么 A5 保留旧路径？</b> 当时 A5 尚未支持这条 ATB 算子路径，因此仍用 FusionAttention，传入每段的结束位置。</div></div></div></div><div class="view" hidden="" id="v2"><h1>02　音频编码器　预计算分段长度，32 层复用一张表</h1><div class="strip"><strong>优化方案</strong><div><b>分块边界 [0, 100, 160] 在 32 层之间保持不变。各层都需要相同的长度 [100, 60]。</b>下面对比同一批音频的两种实现。视觉分支已经让 27 层共享一份 CPU 长度表，可以参考它的做法。</div></div><div class="surface"><div class="pair"><div class="detail5"><h2>优化前　每层都从边界求长度</h2><div class="flow5"><b>进入一层</b><i>→</i><b class="red">求差、取回 CPU</b><i>→</i><b>Attention</b></div><span class="mono">for layer in layers:<br/>　lengths = torch.diff(cu_seqlens).to("cpu")<br/>　layer(..., sequence_lengths=lengths)</span><p>上面是后端调用的简化示意。假设每层都走这个分支，32 层就会重复准备 32 次长度。</p><p>边界在 NPU 上时，CPU 可能为这几个数反复等待。</p></div><div class="detail5"><h2>优化后　循环外准备，传给每一层</h2><div class="flow5"><b class="red">准备一份长度表</b><i>→</i><b>32 层复用</b><i>→</i><b>Attention</b></div><span class="mono">lengths = cpu_chunk_lengths<br/>for layer in layers:<br/>　layer(..., sequence_lengths=lengths)</span><p>分块时已经知道每段多长。将长度表留在 CPU，逐层传下去，原来的累计边界继续供其他接口使用。</p><p>直接复用 CPU 长度表时，可省掉这类回传。Attention 照常计算。</p></div></div><div class="gain8"><div class="numbers8"><div><label>按每层准备一次推算</label><b>32 → 1 次</b></div><div><label>每批少准备</label><b>31 次（−96.9%）</b></div><div><label>关注指标</label><b>CPU 等待、编码、TTFT</b></div></div><div class="foot8"><b>同类实测 · <a href="https://github.com/vllm-project/vllm-ascend/pull/7104" rel="noopener" target="_blank">PR #7104 ↗</a></b>　Qwen3-VL-8B 视觉分支复用长度表后，输出吞吐从 781.78 提升到 794.40 tok/s（+1.61%）。</div></div></div></div><div class="view" hidden="" id="v3"><h1>03　W8A8 动态量化　用 INT8 做矩阵乘，减少权重读写</h1><div class="strip"><strong>数据量</strong><div><b>同一组权重从 BF16 转为 INT8，每个元素少读 1 字节。激活的量化尺度在运行时计算。</b>举例取 1,048,576 个权重元素，只计算这部分权重的存储量，不计尺度、KV Cache 与工作区。</div></div><div class="surface"><div class="pair"><div class="detail5"><h2>优化前　BF16 线性层</h2><div class="flow5"><b>BF16 激活</b><i>→</i><b>BF16 权重</b><i>→</i><b>矩阵乘</b></div><p>矩阵乘读取浮点权重。单个 BF16 元素占 2 字节。</p><span class="mono">1,048,576 × 2 B = 2 MiB</span><p>权重读取占用带宽较多时，减少数据量有机会缩短每步生成时间。</p></div><div class="detail5"><h2>优化后　W8A8 动态量化</h2><div class="flow5"><b>逐 token 量化</b><i>→</i><b class="red">INT8 矩阵乘</b><i>→</i><b>按尺度还原</b></div><p>INT8 权重每个元素占 1 字节。不同 token 的激活范围不同，分别选用缩放系数。</p><span class="mono">1,048,576 × 1 B = 1 MiB</span><p>例如刻度分别为 0.01 和 0.1，数值 0.6 对应整数 60 和 6。比较速度时要把动态量化也算进去。</p></div></div><div class="gain8"><div class="numbers8"><div><label>示例权重</label><b>2 → 1 MiB</b></div><div><label>权重本体减少</label><b>1 MiB（−50%）</b></div><div><label>关注指标</label><b>峰值显存、TPOT、吞吐</b></div></div><div class="foot8"><b>对比方法</b>　用同一批输入对比 BF16 和 W8A8，观察峰值显存、吞吐和回答质量。</div></div></div></div><div class="view" hidden="" id="v4">
+<h1>04　输出投影的计算图融合　补上残差处理，让编译器识别整段计算</h1>
+<div class="strip"><strong>核心问题</strong><div><b>旧版已经有融合算子，新版为什么还要改匹配规则？</b>以张量并行下的未量化输出投影为例，看看编译器怎么识别这段计算。</div></div>
+<div class="story">
+<div class="topic"><h2>一　这段计算在做什么？</h2><p>Attention 算完，各张卡手里都只有一部分结果。接下来要把结果合起来，加上残差，再做归一化。</p></div>
+<div class="pathrow"><div>MatMul<small>各卡计算输出投影</small></div><i>→</i><div>AllReduce<small>把各卡的结果相加</small></div><i>→</i><div>Add + RMSNorm<small>加上残差，再归一化</small></div></div>
+<div class="topic"><h2>二　新版补了哪一行？</h2><p>旧版执行时会处理残差，编译器的匹配规则却漏了这一步。新版把它补进了规则。</p></div>
+<div class="compare">
+<div class="row"><b>旧版</b><span>MatMul</span><i>→</i><span>AllReduce</span><div class="bridge">直接使用 residual</div><i>→</i><span>Add + RMSNorm</span></div>
+<div class="row"><b>新版</b><span>MatMul</span><i>→</i><span>AllReduce</span><div class="focus">maybe_chunk_residual</div><i>→</i><span>Add + RMSNorm</span></div>
+<p><strong>新规则把残差处理也算进来了。</strong> 当两路数据行数不一致时，取出当前卡对应的残差。行数一致时，沿用原来的残差。</p>
+</div>
+<div class="topic"><h2>三　图里少了几步？</h2><p>只数主计算节点，忽略取返回值。融合后有机会减少中间读写，让计算和归约重叠。</p></div>
+<div class="review"><div class="merged"><b>命中融合规则</b><span>4 个计算节点 → 1 个融合调用</span></div><p><b>少 3 个图节点</b>　矩阵乘、AllReduce、残差分片判断、AddRMSNorm 合成一次调用。实际 kernel 数和耗时要看时间线，比较从输出投影到归一化结束的总时间。</p></div>
+</div>
+</div><div class="view" hidden="" id="v5"><h1>05　MoE 专家算子融合　把矩阵乘、激活和量化合成一次调用</h1><div class="strip"><strong>量化路径</strong><div><b>第一组矩阵乘刚算完，SwiGLU 马上要读它。能不能接着做？</b>Qwen3-Omni 的 Thinker 有 128 个路由专家，每个 token 选择 8 个。Grouped MatMul 把不同专家的矩阵乘分组执行。</div></div><div class="surface"><div class="pair"><div class="detail5"><h2>融合前　三个主要调用</h2><div class="flow5"><b>GMM1</b><i>→</i><b>激活与量化</b><i>→</i><b>GMM2</b></div><p>以 256 个 token 为例，路由后有 256 × 8 = 2,048 个专家分配。完全均衡时，每个专家平均处理 16 行。</p><p>第一组矩阵乘一起产生 gate 和 up，SwiGLU 对它们做门控相乘，再把结果量化给第二组矩阵乘。</p><span class="mono">SwiGLU = SiLU(gate) × up</span></div><div class="detail5"><h2>融合后　两个主要调用</h2><div class="flow5"><b class="red">GMM1 + SwiGLU + Quant</b><i>→</i><b>GMM2</b></div><p>融合内核可以分块处理第一组投影的输出，直接完成激活和量化，减少大张量写出、读回和算子下发。</p><p><strong>第二组矩阵乘仍然保留。</strong> 它把专家的中间特征投回语言模型的隐藏维度。</p><p>BF16 场次重点看 GMM1、SwiGLU、GMM2 三段。量化场次再查是否进入融合分支。</p></div></div><div class="gain8"><div class="numbers8"><div><label>量化分支的主要调用</label><b>3 → 2 次</b></div><div><label>GMM1 输出示例</label><b>2,048 × 1,536 × 4 B</b></div><div><label>省去整块写回与重读时</label><b>少 24 MiB 逻辑读写</b></div></div><div class="foot8"><b>流量推算</b>　一份 INT32 中间结果占 12 MiB。省下一次写出和一次读回，合计少搬 24 MiB。</div></div></div></div><div class="view" hidden="" id="v6"><h1>06　EP 跨卡通信　让通信与计算重叠，均衡专家负载</h1><div class="strip"><strong>演示算例</strong><div><b>同样是 5 ms 计算和 3 ms 通信，如果能重叠 2 ms，整段就能从 8 ms 缩到 6 ms。</b>下面是时间线示意。先确认是否命中支持重叠的路径，再看最慢的一张卡有没有拖延汇集。</div></div><div class="surface"><div class="pair"><div class="detail5"><h2>优化前　计算和通信串行</h2><div class="flow5"><b>计算 5 ms</b><i>→</i><b>通信 3 ms</b><i>→</i><b>共 8 ms</b></div><div class="bar8"><div><span>计算</span><u style="left:0;width:62.5%">5 ms</u></div><div><span>通信</span><u style="left:62.5%;width:37.5%">3 ms</u></div></div><p>如果只有算完才能发数据，3 ms 通信会全部落在关键路径上。还要排查热点专家是否让某张卡晚到。</p></div><div class="detail5"><h2>优化后　分块重叠，减少暴露的通信</h2><div class="flow5"><b>计算 5 ms</b><i>→</i><b class="red">重叠 2 ms</b><i>→</i><b>共 6 ms</b></div><div class="bar8"><div><span>计算</span><u style="left:0;width:62.5%">5 ms</u></div><div><span>通信</span><u style="left:37.5%;width:37.5%">3 ms</u></div></div><p>MC² 提供分发与汇集能力，满足条件的融合路径可以让不同数据块并行推进。若主要瓶颈是专家负载偏斜，先评估调整专家放置。</p></div></div><div class="gain8"><div class="numbers8"><div><label>未被覆盖的通信</label><b>3 → 1 ms</b></div><div><label>该区间墙钟耗时</label><b>8 → 6 ms（−25%）</b></div><div><label>关注指标</label><b>最慢卡耗时、P99、TPOT</b></div></div><div class="foot8"><b>看时间线</b>　对齐各卡的 GMM 结束时间和通信起点，就能看出哪张卡还在算、哪张卡已经在等。</div></div></div></div></div></div><div id="source"><details id="field8"><summary>实测数据对比</summary><p>同一张卡、同一批输入、同一并发，只改正在验证的特性。录入每组的代表值，吞吐看上升，其余指标看下降。留空表示未测。数据仅保留在当前页面，刷新即清空。</p><div class="scroll"><table><thead><tr><th>指标</th><th>优化前</th><th>优化后</th><th>相对变化</th></tr></thead><tbody><tr><td>编码器 Attention 耗时（ms）</td><td><input aria-label="编码器 Attention 耗时优化前" autocomplete="off" min="0" step="any" type="number"/></td><td><input aria-label="编码器 Attention 耗时优化后" autocomplete="off" min="0" step="any" type="number"/></td><td>待录入</td></tr><tr><td>音频长度 D2H 次数（次/批）</td><td><input aria-label="音频长度 D2H 次数优化前" autocomplete="off" min="0" step="any" type="number"/></td><td><input aria-label="音频长度 D2H 次数优化后" autocomplete="off" min="0" step="any" type="number"/></td><td>待录入</td></tr><tr><td>音频编码耗时（ms）</td><td><input aria-label="音频编码耗时优化前" autocomplete="off" min="0" step="any" type="number"/></td><td><input aria-label="音频编码耗时优化后" autocomplete="off" min="0" step="any" type="number"/></td><td>待录入</td></tr><tr><td>平均首字延迟 TTFT（ms）</td><td><input aria-label="平均首字延迟 TTFT优化前" autocomplete="off" min="0" step="any" type="number"/></td><td><input aria-label="平均首字延迟 TTFT优化后" autocomplete="off" min="0" step="any" type="number"/></td><td>待录入</td></tr><tr><td>输出吞吐（tok/s）</td><td><input aria-label="输出吞吐优化前" autocomplete="off" min="0" step="any" type="number"/></td><td><input aria-label="输出吞吐优化后" autocomplete="off" min="0" step="any" type="number"/></td><td>待录入</td></tr><tr><td>峰值显存（GiB/卡）</td><td><input aria-label="峰值显存优化前" autocomplete="off" min="0" step="any" type="number"/></td><td><input aria-label="峰值显存优化后" autocomplete="off" min="0" step="any" type="number"/></td><td>待录入</td></tr><tr><td>输出投影到归一化（μs/层）</td><td><input aria-label="输出投影到归一化优化前" autocomplete="off" min="0" step="any" type="number"/></td><td><input aria-label="输出投影到归一化优化后" autocomplete="off" min="0" step="any" type="number"/></td><td>待录入</td></tr><tr><td>MoE 专家 MLP 耗时（μs/层）</td><td><input aria-label="MoE 专家 MLP 耗时优化前" autocomplete="off" min="0" step="any" type="number"/></td><td><input aria-label="MoE 专家 MLP 耗时优化后" autocomplete="off" min="0" step="any" type="number"/></td><td>待录入</td></tr><tr><td>未覆盖的通信耗时（ms/步）</td><td><input aria-label="未覆盖的通信耗时优化前" autocomplete="off" min="0" step="any" type="number"/></td><td><input aria-label="未覆盖的通信耗时优化后" autocomplete="off" min="0" step="any" type="number"/></td><td>待录入</td></tr><tr><td>平均 TPOT（ms）</td><td><input aria-label="平均 TPOT优化前" autocomplete="off" min="0" step="any" type="number"/></td><td><input aria-label="平均 TPOT优化后" autocomplete="off" min="0" step="any" type="number"/></td><td>待录入</td></tr><tr><td>P99 端到端延迟（ms）</td><td><input aria-label="P99 端到端延迟优化前" autocomplete="off" min="0" step="any" type="number"/></td><td><input aria-label="P99 端到端延迟优化后" autocomplete="off" min="0" step="any" type="number"/></td><td>待录入</td></tr></tbody></table></div><h3>多模态数据来源</h3><p><a href="https://github.com/vllm-project/vllm-ascend/pull/8671" rel="noopener" target="_blank">PR #8671 ↗</a>　A2/A3 替换 Unpad 的提交，报告 1080P、并发 22 时吞吐从 290 到 300 TPS。性能部分没有给出模型名称。</p><p><a href="https://github.com/vllm-project/vllm-ascend/pull/7104" rel="noopener" target="_blank">PR #7104 ↗</a>　Qwen3-VL-8B-Instruct，BF16，Vision Arena，500 条请求，10 RPS，非流式。输出吞吐从 781.78 到 794.40 tok/s，整轮时间从 78.58 到 77.44 秒。两次生成 token 总数略有不同。这里仅作视觉预计算的旁证。</p><a href="#overview">回到讲解页 ↑</a></details><details class="codefive" id="code1"><summary>01　多模态 Attention 的调用变化</summary><div class="explain"><p>昇腾按硬件系列选择算子。A2、A3 走 <a href="https://github.com/Ascend/op-plugin/blob/7.3.0/op_plugin/ops/atb/SelfAttentionUnpadAtb.cpp#L18-L54" target="_blank" rel="noopener">ATB 的 SelfAttentionOperation</a>，A5 保留 <a href="https://github.com/Ascend/op-plugin/blob/7.3.0/op_plugin/ops/opapi/FlashAttentionKernelNpuOpApi.cpp#L530-L555" target="_blank" rel="noopener">ACLNN 的变长 Attention 调用</a>。当时的 ATB 扩展支持情况见 <a href="https://github.com/vllm-project/vllm-ascend/issues/7157" target="_blank" rel="noopener">A5 适配路线图</a>。</p><div class="legend7"><b>红色　版本改动</b><b>灰色　已有逻辑</b><b>橙色　待验证</b></div><button class="expand7" type="button">展开完整片段</button></div><p>对照版本为 v0.18.0 和仍指定 vLLM 0.19.0 的 <a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/Dockerfile#L51">a098a07a</a>。主线 4 月 28 日升级到 0.19.1，4 月 29 日合入 <a href="https://github.com/vllm-project/vllm-ascend/pull/8671">#8671</a>。内部镜像可按调用路径核对。</p><h3>旧版　先累加，再转成列表</h3><a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/ops/mm_encoder_attention.py#L159-L170" rel="noopener" target="_blank">ops/mm_encoder_attention.py　L159–170</a><div aria-label="带讲解的源码" class="listing7"><div class="line7 logic focus7"><i>159</i><code>seq_lens_cpu = list(seq_lens_cpu.cumsum(0))</code><div class="note7"><b>原路径</b>先累加，再转成 Python 列表。[100, 60] 变为两段的结束位置 [100, 160]。</div></div><div class="line7"><i>160</i><code> </code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>161</i><code>context_layer = torch_npu.npu_fusion_attention(</code><div class="note7"><b>原调用</b>直接调用 FusionAttention。</div></div><div class="line7"><i>162</i><code>    query=q,</code></div><div class="line7"><i>163</i><code>    key=k,</code></div><div class="line7"><i>164</i><code>    value=v,</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>165</i><code>    actual_seq_qlen=seq_lens_cpu,</code><div class="note7"><b>长度参数</b>Q 和 KV 分别传入相同的累计结束位置。</div></div><div class="line7 focus7"><i>166</i><code>    actual_seq_kvlen=seq_lens_cpu,</code></div><div class="line7"><i>167</i><code>    head_num=self.num_heads,</code></div><div class="line7"><i>168</i><code>    scale=self.scale_value,</code></div><div class="line7"><i>169</i><code>    input_layout="TND",</code></div><div class="line7"><i>170</i><code>)[0]</code></div></div><h3>新版　按设备选择算子</h3><a href="https://github.com/vllm-project/vllm-ascend/blob/v0.19.1rc1/vllm_ascend/ops/mm_encoder_attention.py#L160-L168" rel="noopener" target="_blank">ops/mm_encoder_attention.py　L160–168</a><div aria-label="带讲解的源码" class="listing7"><div class="line7 change focus7"><i>160</i><code>context_layer = DeviceOperator.npu_flash_attention(</code><div class="note7"><b>改动</b>新版通过设备适配器选择算子。</div></div><div class="line7 focus7"><i>161</i><code>    query=q,</code></div><div class="line7 focus7"><i>162</i><code>    key=k,</code></div><div class="line7 focus7"><i>163</i><code>    value=v,</code></div><div class="line7 change focus7"><i>164</i><code>    seq_lens_cpu=seq_lens_cpu,</code><div class="note7"><b>改动</b>这里传每段长度 [100, 60]。是否还要累加，交给对应的设备实现。</div></div><div class="line7 focus7"><i>165</i><code>    head_num=self.num_heads,</code></div><div class="line7 focus7"><i>166</i><code>    scale_value=self.scale_value,</code></div><div class="line7 focus7"><i>167</i><code>    num_kv_heads=self.num_kv_heads,</code></div><div class="line7 focus7"><i>168</i><code>)</code></div></div><h3>A2 / A3，直接传各段长度</h3><a href="https://github.com/vllm-project/vllm-ascend/blob/v0.19.1rc1/vllm_ascend/device/device_op.py#L293-L307" rel="noopener" target="_blank">device/device_op.py　L293–307</a><div aria-label="带讲解的源码" class="listing7"><div class="line7"><i>293</i><code>def npu_flash_attention(query, key, value, seq_lens_cpu, head_num, scale_value, num_kv_heads):</code></div><div class="line7"><i>294</i><code>    context_layer = torch.empty_like(query)</code></div><div class="line7"><i>295</i><code> </code></div><div class="skip7">···</div><div class="line7 change focus7"><i>296</i><code>    torch_npu._npu_flash_attention_unpad(</code><div class="note7"><b>改动</b>A2 / A3 分支改用 Unpad 内核。</div></div><div class="line7"><i>297</i><code>        query=query,</code></div><div class="line7"><i>298</i><code>        key=key,</code></div><div class="line7"><i>299</i><code>        value=value,</code></div><div class="skip7">···</div><div class="line7 change focus7"><i>300</i><code>        seq_len=seq_lens_cpu,</code><div class="note7"><b>改动</b>直接传 [100, 60]，省掉原来这层 cumsum 和 list 转换。</div></div><div class="line7"><i>301</i><code>        scale_value=scale_value,</code></div><div class="line7"><i>302</i><code>        num_heads=head_num,</code></div><div class="line7"><i>303</i><code>        num_kv_heads=num_kv_heads,</code></div><div class="line7"><i>304</i><code>        out=context_layer,</code></div><div class="line7"><i>305</i><code>    )</code></div><div class="line7"><i>306</i><code> </code></div><div class="line7"><i>307</i><code>    return context_layer</code></div></div><h3>A5 继续使用累积结束位置</h3><a href="https://github.com/vllm-project/vllm-ascend/blob/v0.19.1rc1/vllm_ascend/device/device_op.py#L609-L630" rel="noopener" target="_blank">device/device_op.py　L609–630</a><div aria-label="带讲解的源码" class="listing7"><div class="line7"><i>609</i><code>    def npu_flash_attention(query, key, value, seq_lens_cpu, head_num, scale_value, num_kv_heads):</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>610</i><code>        seq_lens_cpu = list(seq_lens_cpu.cumsum(0))</code><div class="note7"><b>保留</b>A5 仍要准备累计结束位置。</div></div><div class="line7"><i>611</i><code> </code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>612</i><code>        context_layer = torch_npu.npu_fusion_attention(</code><div class="note7"><b>保留</b>A5 继续调用 FusionAttention。</div></div><div class="line7"><i>613</i><code>            query=query,</code></div><div class="line7"><i>614</i><code>            key=key,</code></div><div class="line7"><i>615</i><code>            value=value,</code></div><div class="line7"><i>616</i><code>            actual_seq_qlen=seq_lens_cpu,</code></div><div class="line7"><i>617</i><code>            actual_seq_kvlen=seq_lens_cpu,</code></div><div class="line7"><i>618</i><code>            head_num=head_num,</code></div><div class="line7"><i>619</i><code>            scale=scale_value,</code></div><div class="line7"><i>620</i><code>            input_layout="TND",</code></div><div class="line7"><i>621</i><code>        )[0]</code></div><div class="line7"><i>622</i><code> </code></div><div class="line7"><i>623</i><code>        return context_layer</code></div><div class="line7"><i>624</i><code> </code></div><div class="line7"><i>625</i><code> </code></div><div class="line7"><i>626</i><code>def get_device_adaptor() -&gt; type["BaseDeviceAdaptor"]:</code></div><div class="line7"><i>627</i><code>    ascend_device_type = get_ascend_device_type()</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>628</i><code>    if ascend_device_type == AscendDeviceType.A5:</code><div class="note7"><b>设备选择</b>这里按设备类型区分 A5 和基础适配器。</div></div><div class="line7"><i>629</i><code>        return A5DeviceAdaptor</code></div><div class="line7"><i>630</i><code>    return BaseDeviceAdaptor</code></div></div><a href="#overview">返回讲解页 ↑</a></details><details id="mmcode"><summary>02　同一份长度，视觉和音频分别怎么传？</summary><div class="explain"><p>先看视觉循环外的第 983 行，再对照音频路径。最值得查的是 Ascend 后端第 146 行的 CPU 回传。</p><div class="legend7"><b>红色　版本改动</b><b>灰色　已有逻辑</b><b>橙色　待验证</b></div><button class="expand7" type="button">展开完整片段</button></div><h3>视觉先算，再进循环</h3><p>看循环的位置。sequence_lengths 在 for 之前生成，进循环以后直接交给每个视觉块。</p><a href="https://github.com/vllm-project/vllm/blob/v0.19.0/vllm/model_executor/models/qwen3_omni_moe_thinker.py#L977-L1000" rel="noopener" target="_blank">qwen3_omni_moe_thinker.py　L977–1000</a><div aria-label="带讲解的源码" class="listing7"><div class="line7"><i>977</i><code># Recompute cu_seqlens in numpy from grid_thw to avoid GPU-&gt;CPU sync</code></div><div class="line7"><i>978</i><code>grid_thw_np = grid_thw.cpu().numpy()</code></div><div class="line7"><i>979</i><code>cu_seqlens_np = np.repeat(</code></div><div class="line7"><i>980</i><code>    grid_thw_np[:, 1] * grid_thw_np[:, 2], grid_thw_np[:, 0]</code></div><div class="line7"><i>981</i><code>).cumsum(axis=0, dtype=np.int32)</code></div><div class="line7"><i>982</i><code>cu_seqlens_np = np.concatenate([np.zeros(1, dtype=np.int32), cu_seqlens_np])</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>983</i><code>sequence_lengths = MMEncoderAttention.maybe_compute_seq_lens(</code><div class="note7"><b>已有实现</b>循环外先准备好每段长度。看它的位置，在下面的 for 之前。</div></div><div class="line7"><i>984</i><code>    self.attn_backend,</code></div><div class="line7"><i>985</i><code>    cu_seqlens_np,</code></div><div class="line7"><i>986</i><code>    self.device,</code></div><div class="line7"><i>987</i><code>)</code></div><div class="line7"><i>988</i><code> </code></div><div class="line7"><i>989</i><code>hidden_states_list = []</code></div><div class="line7"><i>990</i><code>deepstack_visual_indexes = self.deepstack_visual_indexes</code></div><div class="line7"><i>991</i><code> </code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>992</i><code>for layer_num, blk in enumerate(self.blocks):</code><div class="note7"><b>循环入口</b>从这里开始逐层执行视觉编码。</div></div><div class="line7"><i>993</i><code>    hidden_states = blk(</code></div><div class="line7"><i>994</i><code>        hidden_states,</code></div><div class="line7"><i>995</i><code>        cu_seqlens=cu_seqlens,</code></div><div class="line7"><i>996</i><code>        rotary_pos_emb_cos=rotary_pos_emb_cos,</code></div><div class="line7"><i>997</i><code>        rotary_pos_emb_sin=rotary_pos_emb_sin,</code></div><div class="line7"><i>998</i><code>        max_seqlen=max_seqlen,</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>999</i><code>        sequence_lengths=sequence_lengths,</code><div class="note7"><b>复用</b>27 层共享上面生成的长度表，每层仍要执行 Attention。</div></div><div class="line7"><i>1000</i><code>    )</code></div></div><h3>音频先把边界传给各层</h3><p>音频同样只构造一次边界 cu_seqlens。区别在于每层收到的是累积边界，后端要的是各段长度。</p><a href="https://github.com/vllm-project/vllm/blob/v0.19.0/vllm/model_executor/models/qwen3_omni_moe_thinker.py#L485-L497" rel="noopener" target="_blank">qwen3_omni_moe_thinker.py　L485–497</a><div aria-label="带讲解的源码" class="listing7"><div class="line7 logic focus7"><i>485</i><code>cu_seqlens = torch.tensor(cu_chunk_lens, device=aftercnn_lens.device).cumsum(</code><div class="note7"><b>已有实现</b>音频已经在循环外生成累计边界，例如 [0, 100, 160]。</div></div><div class="line7"><i>486</i><code>    -1, dtype=torch.int32</code></div><div class="line7"><i>487</i><code>)</code></div><div class="line7"><i>488</i><code> </code></div><div class="line7"><i>489</i><code>max_seqlen = self.compute_attn_mask_seqlen(cu_seqlens)</code></div><div class="line7"><i>490</i><code> </code></div><div class="line7"><i>491</i><code># Apply transformer layers</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>492</i><code>for encoder_layer in self.layers:</code><div class="note7"><b>循环入口</b>32 个编码层共用这一份边界。</div></div><div class="line7"><i>493</i><code>    hidden_states = encoder_layer(</code></div><div class="line7"><i>494</i><code>        hidden_states,</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>495</i><code>        cu_seqlens,</code><div class="note7"><b>传入边界</b>传的是 cu_seqlens，后端还需要从中得到各段长度。</div></div><div class="line7"><i>496</i><code>        max_seqlen,</code></div><div class="line7"><i>497</i><code>    )</code></div></div><h3>两条路在 Ascend Attention 里汇合</h3><p>上面 if 分支能直接用 CPU 长度。下面 else 分支先求差，再放回 CPU。这里值得查的是同步等待，只有几个数时，拷贝本身通常很小。</p><a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/ops/mm_encoder_attention.py#L137-L146" rel="noopener" target="_blank">mm_encoder_attention.py　L137–146</a><div aria-label="带讲解的源码" class="listing7"><div class="line7 logic focus7"><i>137</i><code>if sequence_lengths is not None:</code><div class="note7"><b>有长度表</b>视觉分支走这里。若长度已在 CPU，就直接复用。</div></div><div class="line7 focus7"><i>138</i><code>    # Use pre-compute seq_lens before vision blocks.</code></div><div class="line7 focus7"><i>139</i><code>    if sequence_lengths.device.type != "cpu":</code></div><div class="line7 focus7"><i>140</i><code>        sequence_lengths = sequence_lengths.to("cpu")</code></div><div class="line7 logic focus7"><i>141</i><code>    seq_lens_cpu = sequence_lengths</code><div class="note7"><b>复用</b>拿到各段长度，跳过下面的差分步骤。</div></div><div class="line7 focus7"><i>142</i><code>else:</code></div><div class="line7 focus7"><i>143</i><code>    # Convert cu_seqlens to seq_lens and move it to CPU, since FA requires CPU seq_lens.</code></div><div class="line7 focus7"><i>144</i><code>    # NOTE: This will considerably hurt performance.</code></div><div class="line7 focus7"><i>145</i><code>    cu_seqlens = self._maybe_compute_cu_seqlens(bsz, q_len, cu_seqlens)</code></div><div class="line7 candidate focus7"><i>146</i><code>    seq_lens_cpu = torch.diff(cu_seqlens).to("cpu")</code><div class="note7"><b>待验证</b>没有现成长度时逐层求差。若边界在 NPU 上，取回 CPU 可能触发同步。</div></div></div><p class="suggest"><b>可以尝试的改法</b>　音频分块时已知每段长度。每批准备一份 CPU 长度表，把它传到各层的 sequence_lengths 参数里，并保留原来的累计边界。先看重复 D2H 是否消失，再比较首字延迟。</p><p><strong>验证办法</strong>　同一段视频、相同采样帧和分辨率，分别开关音轨，先找出多出来的音频区间。再对同一份带音轨输入，比较长度复用前后的拷贝次数、编码墙钟时间、首字延迟和回答一致性。开关音轨的差值还包含额外的 Prefill，不能直接当作优化收益。</p><h3>新版改动发生在特征提取之后</h3><p>启用 PCP 时，按本卡负责的全局位置构造索引，读取缓存中的特征。代码里的 index_select 就是取 A、D 那一步。多卡能否缩短首字时间取决于序列长度和通信开销。<a href="https://github.com/vllm-project/vllm-ascend/pull/8038">查看 #8038</a></p><a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/worker/pcp_utils.py#L336-L346" rel="noopener" target="_blank">pcp_utils.py　L336–346</a><div aria-label="带讲解的源码" class="listing7"><div class="line7 focus7"><i>336</i><code>req_taken_mask[local_indices] = True</code></div><div class="line7"><i>337</i><code> </code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>338</i><code>encoder_output = encoder_cache.get(mm_hash)</code><div class="note7"><b>读取缓存</b>这里读取已经编码好的多模态特征。</div></div><div class="line7 focus7"><i>339</i><code>assert encoder_output is not None, f"Encoder cache miss for {mm_hash}."</code></div><div class="line7 change focus7"><i>340</i><code>embed_index_tensor = torch.from_numpy(embed_indices.astype(np.int64)).to(</code><div class="note7"><b>改动</b>新版的 PCP 路径根据本卡位置构造特征索引。</div></div><div class="line7 focus7"><i>341</i><code>    device=encoder_output.device,</code></div><div class="line7 focus7"><i>342</i><code>    non_blocking=True,</code></div><div class="line7 focus7"><i>343</i><code>)</code></div><div class="line7 change focus7"><i>344</i><code>mm_embeds_item = torch.index_select(encoder_output, 0, embed_index_tensor)</code><div class="note7"><b>改动</b>从缓存中选对应的行。例如负责第 4、7 个位置，就取 A、D。</div></div><div class="line7 focus7"><i>345</i><code>mm_embeds_req.append(mm_embeds_item)</code></div><div class="line7 focus7"><i>346</i><code>req_mm_local_indices.append(local_indices.astype(np.int64, copy=False))</code></div></div><a href="#overview">回到总览 ↑</a></details><details class="codefive" id="code3"><summary>03　动态量化与矩阵乘</summary><div class="explain"><p>先看第 81 行生成的尺度，再看第 91 行如何使用。两版都有这条动态量化路径。</p><div class="legend7"><b>红色　版本改动</b><b>灰色　已有逻辑</b><b>橙色　待验证</b></div><button class="expand7" type="button">展开完整片段</button></div><p>关注 pertoken_scale 如何传入 npu_quant_matmul。中间 squeeze / unsqueeze 用来适配单例维度。</p><h3>激活量化和每个 token 的尺度</h3><a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/quantization/methods/w8a8_dynamic.py#L81-L97" rel="noopener" target="_blank">quantization/methods/w8a8_dynamic.py　L81–97</a><div aria-label="带讲解的源码" class="listing7"><div class="line7 logic focus7"><i>81</i><code>quantized_x, pertoken_scale = torch_npu.npu_dynamic_quant(x)</code><div class="note7"><b>已有实现</b>每个 token 动态量化，得到 INT8 激活和对应的缩放系数。</div></div><div class="line7"><i>82</i><code>need_unsqz = False</code></div><div class="line7"><i>83</i><code>if pertoken_scale.dim() == 2:</code></div><div class="line7"><i>84</i><code>    need_unsqz = True</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>85</i><code>    quantized_x = quantized_x.squeeze(dim=1)</code><div class="note7"><b>形状适配</b>只对单例维度做压缩，配合后面的矩阵乘接口。</div></div><div class="line7"><i>86</i><code>    pertoken_scale = pertoken_scale.squeeze(dim=1)</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>87</i><code>output = torch_npu.npu_quant_matmul(</code><div class="note7"><b>量化计算</b>调用量化矩阵乘，下面同时传入权重尺度和激活尺度。</div></div><div class="line7"><i>88</i><code>    quantized_x,</code></div><div class="line7"><i>89</i><code>    layer.weight,</code></div><div class="line7"><i>90</i><code>    layer.weight_scale,</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>91</i><code>    pertoken_scale=pertoken_scale,</code><div class="note7"><b>关键参数</b>每个 token 用自己的尺度。这个参数对应前面算出的 pertoken_scale。</div></div><div class="line7"><i>92</i><code>    bias=bias,</code></div><div class="line7"><i>93</i><code>    output_dtype=x.dtype,</code></div><div class="line7"><i>94</i><code>)</code></div><div class="line7"><i>95</i><code>if need_unsqz:</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>96</i><code>    output = output.unsqueeze(dim=1)</code><div class="note7"><b>恢复形状</b>输出恢复单例维度，后续层仍按原来的形状取数据。</div></div><div class="line7"><i>97</i><code>return output</code></div></div><a href="#overview">返回讲解页 ↑</a></details><details class="codefive" id="code4"><summary>04　输出投影融合　MatMul、AllReduce 与残差归一化</summary><div class="explain"><p>对比两版 get_pattern() 的最后一行。新版多匹配一个节点，也换了归一化的输入。</p><div class="legend7"><b>红色　版本改动</b><b>灰色　已有逻辑</b><b>橙色　待验证</b></div><button class="expand7" type="button">展开完整片段</button></div>
+<h3>旧版　直接传入 residual</h3><div aria-label="带讲解的源码" class="listing7"><div class="line7 logic focus7"><i>68</i><code>mm = torch.ops.vllm.unquantized_gemm(x, weight, None)</code><div class="note7"><b>矩阵乘</b>这里匹配未量化的输出投影。</div></div><div class="line7 logic focus7"><i>69</i><code>all_reduce_ = tensor_model_parallel_all_reduce(mm)</code><div class="note7"><b>归约</b>把各卡算出的部分结果相加。</div></div><div class="line7 logic focus7"><i>70</i><code>output = torch.ops._C_ascend.npu_add_rms_norm_bias(all_reduce_, residual, rms_norm_weight, None)</code><div class="note7"><b>旧规则</b>旧版的匹配规则直接把 residual 传给残差归一化。</div></div></div>
+<h3>新版　先处理残差，再传入 chunked_residual</h3><div aria-label="带讲解的源码" class="listing7"><div class="line7 focus7"><i>58</i><code>mm = torch.ops.vllm.unquantized_gemm(x, weight, None)</code></div><div class="line7 focus7"><i>59</i><code>all_reduce_ = tensor_model_parallel_all_reduce(mm)</code></div><div class="line7 change focus7"><i>60</i><code>chunked_residual = torch.ops.vllm.maybe_chunk_residual(all_reduce_, residual)</code><div class="note7"><b>新增匹配</b>新版把执行时已有的残差处理节点补进 get_pattern()。</div></div><div class="line7 change focus7"><i>61</i><code>output = torch.ops._C_ascend.npu_add_rms_norm_bias(all_reduce_, chunked_residual, rms_norm_weight, None)</code><div class="note7"><b>参数变化</b>第二个输入由 residual 换成上一步的 chunked_residual。</div></div></div>
+<p>上面两段是 get_pattern() 的匹配规则。符合编译区间与图结构条件时，get_replacement() 才会把匹配到的计算换成融合算子。</p><h3>匹配后调用的融合算子</h3><div aria-label="带讲解的源码" class="listing7"><div class="line7 logic focus7"><i>68</i><code>def get_replacement(self):</code><div class="note7"><b>替换规则</b>上面负责识别计算图，这里定义匹配成功后要执行的操作。</div></div><div class="line7 focus7"><i>69</i><code>    def replacement(x, weight, residual, rms_norm_weight):</code></div><div class="line7 logic focus7"><i>70</i><code>        out0, out1 = torch.ops._C_ascend.matmul_allreduce_add_rmsnorm(</code><div class="note7"><b>融合调用</b>真正调用融合算子的是这一行。旧版也有这个融合算子。</div></div><div class="line7"><i>71</i><code>            x,</code></div><div class="line7"><i>72</i><code>            weight,</code></div><div class="line7"><i>73</i><code>            residual,</code></div><div class="line7"><i>74</i><code>            rms_norm_weight,</code></div><div class="line7"><i>75</i><code>            self.tp_group_name,</code></div><div class="line7"><i>76</i><code>            self.tp_size,</code></div><div class="line7"><i>77</i><code>            self.local_rank,</code></div><div class="line7"><i>78</i><code>            self.eps,</code></div><div class="line7"><i>79</i><code>            True,</code></div><div class="line7"><i>80</i><code>            False,</code></div><div class="line7"><i>81</i><code>        )</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>82</i><code>        return out0, out1</code><div class="note7"><b>返回结果</b>返回归一化输出和更新后的残差，供后续计算使用。</div></div><div class="line7"><i>83</i><code> </code></div><div class="line7"><i>84</i><code>    return replacement</code></div></div>
+<a href="https://github.com/vllm-project/vllm-ascend/blob/v0.18.0/vllm_ascend/compilation/passes/allreduce_rmsnorm_fusion_pass.py#L66-L74">旧版源码</a>　 <a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/compilation/passes/allreduce_rmsnorm_fusion_pass.py#L56-L82">新版源码</a>　 <a href="#overview">返回总览</a></details><details class="codefive" id="code5"><summary>05　量化和非量化的专家 MLP</summary><div class="explain"><p>先比较第 155 行与第 172、184 行。两条路径最后都要做第 196 行的下投影。</p><div class="legend7"><b>红色　版本改动</b><b>灰色　已有逻辑</b><b>橙色　待验证</b></div><button class="expand7" type="button">展开完整片段</button></div><p>先看选中的通信与量化分支，再看 fusion 和 dynamic_eplb 条件。</p><h3>量化分支中的融合与回退示例</h3><a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/ops/fused_moe/moe_mlp.py#L143-L212" rel="noopener" target="_blank">ops/fused_moe/moe_mlp.py　L143–212</a><div aria-label="带讲解的源码" class="listing7"><div class="line7 logic focus7"><i>143</i><code>if w1_scale_bias is None and w1_offset is None and is_mc2:</code><div class="note7"><b>适用条件</b>这段示例来自 MC² 路径。其他通信路径要看各自的分支。</div></div><div class="line7"><i>144</i><code>    if _custom_gmm_swiglu_enabled(fusion, dynamic_eplb) and not use_mxfp_quant:</code></div><div class="line7"><i>145</i><code>        # gmm1: gate_up_proj &amp; act_fn: swiglu</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>146</i><code>        hidden_states, swiglu_out_scale, _ = torch.ops._C_ascend.grouped_matmul_swiglu_quant_weight_nz_tensor_list(</code><div class="note7"><b>自定义路径</b>满足自定义算子条件时走这一支。</div></div><div class="line7"><i>147</i><code>            x=hidden_states,</code></div><div class="line7"><i>148</i><code>            weight=w1,</code></div><div class="line7"><i>149</i><code>            weight_scale=w1_scale,</code></div><div class="line7"><i>150</i><code>            x_scale=pertoken_scale,</code></div><div class="line7"><i>151</i><code>            group_list=cumsum_group_list(group_list, group_list_type, 0),</code></div><div class="line7"><i>152</i><code>        )</code></div><div class="skip7">···</div><div class="line7 focus7"><i>153</i><code>    elif use_gmm_swiglu_quant_fusion:</code></div><div class="line7"><i>154</i><code>        # gmm1: gate_up_proj &amp; act_fn: swiglu</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>155</i><code>        hidden_states, swiglu_out_scale, _ = DeviceOperator.npu_grouped_matmul_swiglu_quant(</code><div class="note7"><b>已有融合</b>GMM1、SwiGLU 和量化在一次调用中完成，减少中间张量读写。</div></div><div class="line7"><i>156</i><code>            x=hidden_states,</code></div><div class="line7"><i>157</i><code>            weight=_require_single_tensor_for_swiglu_quant(w1, name="w1"),</code></div><div class="line7"><i>158</i><code>            group_list=cumsum_group_list(group_list, group_list_type, 0),</code></div><div class="line7"><i>159</i><code>            weight_scale=_require_single_tensor_for_swiglu_quant(w1_scale, name="w1_scale"),</code></div><div class="line7"><i>160</i><code>            x_scale=pertoken_scale,</code></div><div class="line7"><i>161</i><code>            bias=None,</code></div><div class="line7"><i>162</i><code>            use_mxfp_quant=use_mxfp_quant,</code></div><div class="skip7">···</div><div class="line7 change focus7"><i>163</i><code>            act_quant_type=act_quant_type,</code><div class="note7"><b>参数变化</b>新版在此处补传激活的量化类型，适配更多量化格式。</div></div><div class="line7 change focus7"><i>164</i><code>            weight_quant_type=weight_quant_type,</code><div class="note7"><b>参数变化</b>这里传入权重的量化类型。</div></div><div class="line7"><i>165</i><code>        )</code></div><div class="line7"><i>166</i><code>        if quantized_hidden_states is not None:</code></div><div class="line7"><i>167</i><code>            dispose_tensor(quantized_hidden_states)</code></div><div class="line7"><i>168</i><code>    else:</code></div><div class="line7"><i>169</i><code>        if w1_scale[0].dtype != torch.float32:</code></div><div class="line7"><i>170</i><code>            w1_scale[0] = w1_scale[0].to(torch.float32)</code></div><div class="line7"><i>171</i><code>        # gmm1: gate_up_proj</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>172</i><code>        hidden_states = torch_npu.npu_grouped_matmul(</code><div class="note7"><b>回退路径</b>未命中融合时先单独执行第一组矩阵乘。</div></div><div class="line7"><i>173</i><code>            x=[hidden_states],</code></div><div class="line7"><i>174</i><code>            weight=w1,</code></div><div class="line7"><i>175</i><code>            split_item=3,</code></div><div class="line7"><i>176</i><code>            group_list_type=group_list_type,</code></div><div class="line7"><i>177</i><code>            group_type=0,</code></div><div class="line7"><i>178</i><code>            group_list=group_list,</code></div><div class="line7"><i>179</i><code>            output_dtype=torch.int32,</code></div><div class="line7"><i>180</i><code>        )[0]</code></div><div class="line7"><i>181</i><code>        if quantized_hidden_states is not None:</code></div><div class="line7"><i>182</i><code>            dispose_tensor(quantized_hidden_states)</code></div><div class="line7"><i>183</i><code>        # act_fn: swiglu</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>184</i><code>        hidden_states, swiglu_out_scale = torch_npu.npu_dequant_swiglu_quant(</code><div class="note7"><b>回退路径</b>再做反量化、SwiGLU 和量化。与上面的融合路径二选一。</div></div><div class="line7"><i>185</i><code>            x=hidden_states,</code></div><div class="line7"><i>186</i><code>            weight_scale=w1_scale[0],</code></div><div class="line7"><i>187</i><code>            activation_scale=pertoken_scale,</code></div><div class="line7"><i>188</i><code>            bias=None,</code></div><div class="line7"><i>189</i><code>            quant_scale=None,</code></div><div class="line7"><i>190</i><code>            quant_offset=None,</code></div><div class="line7"><i>191</i><code>            group_index=cumsum_group_list(group_list, group_list_type, 1),</code></div><div class="line7"><i>192</i><code>            activate_left=True,</code></div><div class="line7"><i>193</i><code>            quant_mode=1,</code></div><div class="line7"><i>194</i><code>        )</code></div><div class="line7"><i>195</i><code>    # gmm2: down_proj</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>196</i><code>    hidden_states = DeviceOperator.npu_grouped_matmul_gmm2(</code><div class="note7"><b>保留</b>第一组投影即使融合了，第二组下投影仍要做。</div></div><div class="line7"><i>197</i><code>        hidden_states=hidden_states,</code></div><div class="line7"><i>198</i><code>        weight=w2,</code></div><div class="line7"><i>199</i><code>        weight_scale=w2_scale,</code></div><div class="line7"><i>200</i><code>        per_token_scale=swiglu_out_scale,</code></div><div class="line7"><i>201</i><code>        group_list=group_list,</code></div><div class="line7"><i>202</i><code>        group_list_type=group_list_type,</code></div><div class="line7"><i>203</i><code>        input_dtype=input_hidden_dtype,</code></div><div class="line7"><i>204</i><code>        act_quant_type=act_quant_type,</code></div><div class="line7"><i>205</i><code>        weight_quant_type=weight_quant_type,</code></div><div class="line7"><i>206</i><code>        scale_type=scale_type,</code></div><div class="line7"><i>207</i><code>        per_token_scale_type=per_token_scale_type,</code></div><div class="line7"><i>208</i><code>        use_bf16=use_bf16,</code></div><div class="line7"><i>209</i><code>        use_mxfp_quant=use_mxfp_quant,</code></div><div class="line7"><i>210</i><code>        bias=None,</code></div><div class="line7"><i>211</i><code>        fallback_output_dtype=w2_scale[0].dtype if isinstance(w2_scale, list) else w2_scale.dtype,</code></div><div class="line7"><i>212</i><code>    )</code></div></div><h3>非量化分支</h3><a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/ops/fused_moe/moe_mlp.py#L339-L369" rel="noopener" target="_blank">ops/fused_moe/moe_mlp.py　L339–369</a><div aria-label="带讲解的源码" class="listing7"><div class="line7 change focus7"><i>339</i><code>act_name = getattr(activation, "value", activation)</code><div class="note7"><b>改动</b>新版同时兼容枚举和字符串形式的激活名称。</div></div><div class="line7"><i>340</i><code> </code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>341</i><code>gate_up_out = torch_npu.npu_grouped_matmul(</code><div class="note7"><b>非量化</b>第一组 GMM 计算 gate 和 up 两路结果。</div></div><div class="line7"><i>342</i><code>    x=[hidden_states],</code></div><div class="line7"><i>343</i><code>    weight=[w1],</code></div><div class="line7"><i>344</i><code>    bias=[w1_bias.to(dtype=torch.float32)] if w1_bias is not None else None,</code></div><div class="line7"><i>345</i><code>    split_item=2,</code></div><div class="line7"><i>346</i><code>    group_list_type=group_list_type,</code></div><div class="line7"><i>347</i><code>    group_type=0,</code></div><div class="line7"><i>348</i><code>    group_list=group_list,</code></div><div class="line7"><i>349</i><code>)[0]</code></div><div class="line7"><i>350</i><code> </code></div><div class="line7"><i>351</i><code>if act_name == "swigluoai":</code></div><div class="line7"><i>352</i><code>    num_experts, _, hidden_size = w1.shape</code></div><div class="line7"><i>353</i><code>    gate_up_out = AscendSwigluOAIAndMul.swiglu_oai_forward(gate_up_out.view(-1, hidden_size))</code></div><div class="line7"><i>354</i><code>else:</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>355</i><code>    gate_up_out = torch_npu.npu_swiglu(gate_up_out)</code><div class="note7"><b>激活</b>标准 SwiGLU 在这里单独执行。</div></div><div class="line7"><i>356</i><code> </code></div><div class="line7"><i>357</i><code>if topk_scales is not None:</code></div><div class="line7"><i>358</i><code>    gate_up_out *= topk_scales</code></div><div class="line7"><i>359</i><code> </code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>360</i><code>hidden_states = torch_npu.npu_grouped_matmul(</code><div class="note7"><b>下投影</b>第二组 GMM 把专家中间特征投回隐藏维度。</div></div><div class="line7"><i>361</i><code>    x=[gate_up_out],</code></div><div class="line7"><i>362</i><code>    weight=[w2],</code></div><div class="line7"><i>363</i><code>    bias=[w2_bias.to(dtype=torch.float32)] if w2_bias is not None else None,</code></div><div class="line7"><i>364</i><code>    split_item=2,</code></div><div class="line7"><i>365</i><code>    group_list_type=group_list_type,</code></div><div class="line7"><i>366</i><code>    group_type=0,</code></div><div class="line7"><i>367</i><code>    group_list=group_list,</code></div><div class="line7"><i>368</i><code>)[0]</code></div><div class="line7"><i>369</i><code>return hidden_states</code></div></div><a href="#overview">返回讲解页 ↑</a></details><details class="codefive" id="code6"><summary>06　EP 路径选择与负载统计</summary><div class="explain"><p>先找对应卡型的选择条件，再看各专家的负载是怎样统计的。</p><div class="legend7"><b>红色　版本改动</b><b>灰色　已有逻辑</b><b>橙色　待验证</b></div><button class="expand7" type="button">展开完整片段</button></div><p>下面是默认关闭融合 MC² 时的通信选择示例。</p><div class="calc"><b>通信路径推演</b>　<span>按标准 128 个专家、启用 EP、融合开关为 0 推算</span><div class="inputs">
+<label>卡型 <select id="soc"><option>A2</option><option>A3</option></select></label>
+<label>EP 规模 <select id="ep"><option>1</option><option selected="">2</option><option>4</option><option>8</option><option>16</option><option>32</option><option>64</option></select></label>
+<label>当步 token <select id="cap"><option>容量以内</option><option>超出容量</option></select></label></div>
+<output aria-live="polite" id="comm">ALLGATHER · A2 双卡不满足 MC² 门槛</output><small>推演只解释分支选择，不检查整套并行配置是否可部署。容量指运行时 MC² token 容量。</small></div><h3>A2 与 A3 的分支选择</h3><a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/ascend_forward_context.py#L257-L292" rel="noopener" target="_blank">ascend_forward_context.py　L257–292</a><div aria-label="带讲解的源码" class="listing7"><div class="line7 logic focus7"><i>257</i><code>if not vllm_config.parallel_config.enable_expert_parallel or get_ep_group().world_size == 1:</code><div class="note7"><b>入口</b>没有启用 EP 或 EP 组只有一张卡时，进入 AllGather 分支。</div></div><div class="line7"><i>258</i><code>    moe_comm_type = MoECommType.ALLGATHER</code></div><div class="skip7">···</div><div class="line7 focus7"><i>259</i><code>elif soc_version in {AscendDeviceType.A2}:</code></div><div class="line7"><i>260</i><code>    num_experts = vllm_config.model_config.get_num_experts()</code></div><div class="line7"><i>261</i><code>    ep_world_size = (</code></div><div class="line7"><i>262</i><code>        vllm_config.parallel_config.world_size_across_dp // vllm_config.parallel_config.pipeline_parallel_size</code></div><div class="line7"><i>263</i><code>    )</code></div><div class="line7"><i>264</i><code>    num_experts_per_device = num_experts // ep_world_size</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>265</i><code>    if num_experts_per_device &lt;= 24 and ep_world_size &gt;= 16 and num_tokens &lt;= mc2_tokens_capacity:</code><div class="note7"><b>A2 条件</b>每卡专家数不超过 24，EP 规模至少 16，当步 token 在容量内。三项要同时满足。</div></div><div class="line7 focus7"><i>266</i><code>        moe_comm_type = MoECommType.MC2</code></div><div class="line7"><i>267</i><code>    else:</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>268</i><code>        moe_comm_type = MoECommType.ALLGATHER</code><div class="note7"><b>A2 回退</b>128 个专家分到两张卡，每卡 64 个，走这里。</div></div><div class="line7"><i>269</i><code> </code></div><div class="skip7">···</div><div class="line7 focus7"><i>270</i><code>elif soc_version in {AscendDeviceType.A3}:</code></div><div class="line7"><i>271</i><code>    # TODO: drop the EP-size guard when dispatch_ffn_combine supports larger EP sizes</code></div><div class="line7"><i>272</i><code>    # TODO: drop speculative method guard when dispatch_gmm_combine_decode supports w16a16</code></div><div class="line7"><i>273</i><code>    fused_mc2_enable = envs_ascend.VLLM_ASCEND_ENABLE_FUSED_MC2</code></div><div class="line7"><i>274</i><code>    dispatch_ffn_combine_enable = get_ep_group().world_size &lt;= 32 and (not is_draft_model)</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>275</i><code>    if num_tokens &lt;= mc2_tokens_capacity:</code><div class="note7"><b>A3 条件</b>先看当步 token 是否在 MC² 容量以内。</div></div><div class="line7"><i>276</i><code>        fused_decode_enable = fused_mc2_enable</code></div><div class="line7"><i>277</i><code>        if envs_ascend.VLLM_ASCEND_ENABLE_FUSED_MC2 == 1:</code></div><div class="line7"><i>278</i><code>            fused_decode_enable = fused_mc2_enable and dispatch_ffn_combine_enable</code></div><div class="line7"><i>279</i><code>        elif envs_ascend.VLLM_ASCEND_ENABLE_FUSED_MC2 == 2:</code></div><div class="line7"><i>280</i><code>            fused_decode_enable = (</code></div><div class="line7"><i>281</i><code>                fused_mc2_enable</code></div><div class="line7"><i>282</i><code>                and speculative_enable_dispatch_gmm_combine_decode(vllm_config)</code></div><div class="line7"><i>283</i><code>                and quant_type == "w8a8_dynamic"</code></div><div class="line7"><i>284</i><code>            )</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>285</i><code>        moe_comm_type = MoECommType.FUSED_MC2 if fused_decode_enable else MoECommType.MC2</code><div class="note7"><b>容量以内</b>默认选择 MC²，满足融合开关和对应条件时可选 FUSED_MC2。</div></div><div class="line7"><i>286</i><code>    else:</code></div><div class="line7"><i>287</i><code>        fused_prefill_enable = fused_mc2_enable</code></div><div class="line7"><i>288</i><code>        if envs_ascend.VLLM_ASCEND_ENABLE_FUSED_MC2 == 1:</code></div><div class="line7"><i>289</i><code>            fused_prefill_enable = fused_mc2_enable and dispatch_ffn_combine_enable</code></div><div class="line7"><i>290</i><code>        elif envs_ascend.VLLM_ASCEND_ENABLE_FUSED_MC2 == 2:</code></div><div class="line7"><i>291</i><code>            fused_prefill_enable = False</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>292</i><code>        moe_comm_type = MoECommType.FUSED_MC2 if fused_prefill_enable else MoECommType.ALLTOALL</code><div class="note7"><b>超出容量</b>默认走 AllToAll，融合路径还要看具体开关。</div></div></div><h3>动态负载均衡时，如何计算各专家的工作量</h3><a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/ops/fused_moe/fused_moe.py#L513-L531" rel="noopener" target="_blank">ops/fused_moe/fused_moe.py　L513–531</a><div aria-label="带讲解的源码" class="listing7"><div class="line7 logic focus7"><i>513</i><code>if self.dynamic_eplb:</code><div class="note7"><b>开关</b>启用动态专家负载均衡后才在这里统计。</div></div><div class="line7"><i>514</i><code>    expert_tokens = fused_experts_results.expert_tokens</code></div><div class="line7"><i>515</i><code>    group_list_type = fused_experts_results.group_list_type</code></div><div class="line7"><i>516</i><code>    assert expert_tokens is not None and group_list_type is not None, (</code></div><div class="line7"><i>517</i><code>        "expert_tokens and group_list_type should not be None when dynamic_eplb is enabled."</code></div><div class="line7"><i>518</i><code>    )</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>519</i><code>    local_load = (</code><div class="note7"><b>统计口径</b>先判断 expert_tokens 是各专家计数，还是累计结束位置。</div></div><div class="line7"><i>520</i><code>        expert_tokens</code></div><div class="line7"><i>521</i><code>        if group_list_type == 1</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>522</i><code>        else torch.cat([expert_tokens[:1], expert_tokens[1:] - expert_tokens[:-1]])</code><div class="note7"><b>差分</b>若为累计值 [4, 10, 13]，转成实际负载 [4, 6, 3]。</div></div><div class="line7"><i>523</i><code>    )</code></div><div class="line7"><i>524</i><code>    if self.multi_stage:</code></div><div class="line7"><i>525</i><code>        cur_iter = torch.remainder(self.load_counter, self.num_iter)</code></div><div class="line7"><i>526</i><code>        self.moe_load.index_add_(</code></div><div class="line7"><i>527</i><code>            dim=0, index=cur_iter, source=local_load.to(torch.int32, non_blocking=True).view(1, -1)</code></div><div class="line7"><i>528</i><code>        )</code></div><div class="line7"><i>529</i><code>        self.load_counter.add_(1)</code></div><div class="line7"><i>530</i><code>    else:</code></div><div class="skip7">···</div><div class="line7 logic focus7"><i>531</i><code>        self.moe_load.add_(local_load)</code><div class="note7"><b>累加</b>非多阶段模式把本轮计数加到负载表。这里做统计，专家重排在其他位置。</div></div></div><a href="#overview">返回讲解页 ↑</a></details><details id="extra"><summary>答疑备查　展开完整技术讲义</summary><a href="#overview" id="home">回到总览 ↑</a><button id="back">退出宽屏</button><main><aside><b>源码与性能分析</b><a href="#s1"><em>01</em>版本选择</a><a href="#s2"><em>02</em>改动速查</a><a href="#s3"><em>03</em>模型调用链</a><a href="#s4"><em>04</em>音视频注意力</a><a href="#s5"><em>05</em>多模态 PCP</a><a href="#s6"><em>06</em>RMSNorm 融合</a><a href="#s7"><em>07</em>MoE 与量化</a><a href="#s8"><em>08</em>TP、EP 与 MC²</a><a href="#s9"><em>09</em>调度与显存</a><a href="#s10"><em>10</em>现场核对</a><button id="wide">宽屏阅读</button><button onclick="print()">打印</button><small>← → 切换章节<br/>Esc 退出宽屏</small></aside><article><section id="s1"><em>第 01 节</em><h2>升级以后，模型文件改了几行？</h2><p>我先把两版 Thinker 的代码放在一起做了个 diff。结果只改了几行 import。再看共用的 Qwen3 MoE 文件，连一行都没变。</p>
+<p><strong>新版改了哪些地方？</strong> 我们拿一条带声音的视频请求，顺着它找两处变化。第一处是长视频分到几张卡后，各卡怎么拿到正确的视觉特征。第二处是 Attention 做完以后，编译器怎么把矩阵乘、跨卡归约和 RMSNorm 认成一组。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>对照点</th>
+<th>采用的源码</th>
+<th>能回答的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>基线</td>
+<td><a href="https://github.com/vllm-project/vllm-ascend/tree/v0.18.0">Ascend v0.18.0</a> 与 vLLM v0.18.0</td>
+<td>哪些能力此前已有</td>
+</tr>
+<tr>
+<td>本次主对照</td>
+<td><a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/Dockerfile#L51">Ascend a098a07a</a> 与 vLLM v0.19.0</td>
+<td>这是升级到 0.19.1 的 <a href="https://github.com/vllm-project/vllm-ascend/commit/cb18e84e65d3893aa21ab680670a08d4d3e42be4">#8448</a> 的父提交，Dockerfile 明确指定 v0.19.0</td>
+</tr>
+<tr>
+<td>后续对照</td>
+<td><a href="https://github.com/vllm-project/vllm-ascend/releases/tag/v0.19.1rc1">Ascend v0.19.1rc1</a></td>
+<td>哪些改动在随后才进入主线</td>
+</tr>
+</tbody>
+</table></div>
+<p>下文用 a098a07a 代表 0.19.0 阶段的 Ascend 主线。工位镜像如果有回移补丁，可用最后一节的命令直接核对。</p>
+<p><a href="https://docs.vllm.ai/projects/ascend/en/v0.18.0/tutorials/models/Qwen3-Omni-30B-A3B-Thinking.html">原教程</a> · <a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/docs/source/tutorials/models/Qwen3-Omni-30B-A3B-Thinking.md">快照教程</a></p>
+</section><section id="s2"><em>第 02 节</em><h2>源码差异速查</h2><p>先看模型和插件分别改了什么。点开每节末尾的源码，就能看到对应的代码行。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>位置</th>
+<th>旧版 → 新版</th>
+<th>影响与适用性</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>上游 <code>qwen3_omni_moe_thinker.py</code>、<code>qwen3_moe.py</code></td>
+<td>前者调整 Transformers 导入与 PromptType 路径，后者内容相同</td>
+<td>模型主体前向逻辑保持一致</td>
+</tr>
+<tr>
+<td><code>worker/model_runner_v1.py</code>、<code>worker/pcp_utils.py</code></td>
+<td>新增多模态 PCP 本地位置、特征索引和调度状态恢复</td>
+<td>长输入可利用上下文并行，首要目标是修复多模态位置对齐。<a href="https://github.com/vllm-project/vllm-ascend/pull/8038">#8038</a></td>
+</tr>
+<tr>
+<td><code>ops/linear.py</code>、<code>allreduce_rmsnorm_fusion_pass.py</code></td>
+<td>迁移未量化 GEMM 注册，图匹配加入 maybe_chunk_residual，补齐末层返回</td>
+<td>改善编译器识别融合链的条件，实际收益取决于 Pass 命中。<a href="https://github.com/vllm-project/vllm-ascend/pull/8483">#8483</a></td>
+</tr>
+<tr>
+<td><code>attention/attention_v1.py</code>、模型运行器</td>
+<td>新增 CPU 长度回退、异步校正和 Event 等待</td>
+<td>仅特定异步投机解码分支有机会隐藏同步。<a href="https://github.com/vllm-project/vllm-ascend/pull/7640">#7640</a></td>
+</tr>
+<tr>
+<td><code>worker/worker.py</code></td>
+<td>分开记录激活峰值、非 Torch 与图池开销，提供 KV 预算建议</td>
+<td>改善容量规划与启动体验，不会直接降低一层 Attention 的计算量。<a href="https://github.com/vllm-project/vllm-ascend/pull/8289">#8289</a></td>
+</tr>
+<tr>
+<td><code>ops/fused_moe/</code></td>
+<td>新增共享专家混合放置相关逻辑、MXFP4 分支、激活枚举兼容</td>
+<td>标准 Thinking 配置无共享专家，BF16/W8A8 不使用 MXFP4。<a href="https://github.com/vllm-project/vllm-ascend/pull/7188">#7188</a> · <a href="https://github.com/vllm-project/vllm-ascend/pull/7877">#7877</a> · <a href="https://github.com/vllm-project/vllm-ascend/pull/8465">#8465</a></td>
+</tr>
+<tr>
+<td><code>ops/mm_encoder_attention.py</code></td>
+<td>两份文件相同，仍直接调用 npu_fusion_attention</td>
+<td>A2/A3 的 unpad 替换在后续 <a href="https://github.com/vllm-project/vllm-ascend/pull/8671">#8671</a> 合入</td>
+</tr>
+<tr>
+<td><code>ops/triton/linearnorm/split_qkv_rmsnorm_mrope.py</code></td>
+<td>切片工具迁移至 tl.extract_slice、tl.insert_slice</td>
+<td>旧版已有融合，本次调整的是切片接口</td>
+</tr>
+<tr>
+<td>模型教程</td>
+<td>把 AIV 设置提前到准备阶段，并解释 FFTS+ 限制</td>
+<td>旧版在线示例已设 AIV。这里强调 HcclAllreduce 稳定性</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>量化是这次新加的吗？</strong>　<a href="https://github.com/vllm-project/vllm-ascend/pull/6828/files">#6828</a> 被列入 0.19.1rc1，但旧版已含 <a href="https://github.com/vllm-project/vllm-ascend/blob/v0.18.0/vllm_ascend/quantization/modelslim_config.py#L207-L223">Omni 的融合层映射</a> 及 <a href="https://github.com/vllm-project/vllm-ascend/blob/v0.18.0/vllm_ascend/quantization/methods/w8a8_dynamic.py#L81-L97">动态量化维度适配</a>。</p>
+<details><summary>版本对照　qwen3_omni_moe_thinker.py</summary><pre><code><span class="del">--- 0.18.0
+</span><span class="add">+++ 0.19.0
+</span><span class="range">@@ -33,2 +33,4 @@
+</span><span class=""> from packaging.version import Version
+</span><span class="add">+from transformers import PretrainedConfig
+</span><span class="add">+from transformers import __version__ as TRANSFORMERS_VERSION
+</span><span class=""> from transformers.feature_extraction_utils import BatchFeature
+</span><span class="range">@@ -44,7 +46,2 @@
+</span><span class=""> 
+</span><span class="del">-# isort: off
+</span><span class="del">-from transformers import PretrainedConfig
+</span><span class="del">-from transformers import __version__ as TRANSFORMERS_VERSION
+</span><span class="del">-# isort: on
+</span><span class="del">-
+</span><span class=""> from vllm.compilation.decorators import support_torch_compile
+</span><span class="range">@@ -52,3 +49,3 @@
+</span><span class=""> from vllm.distributed import get_pp_group, get_tensor_model_parallel_world_size
+</span><span class="del">-from vllm.inputs.data import PromptType
+</span><span class="add">+from vllm.inputs import PromptType
+</span><span class=""> from vllm.logger import init_logger
+</span></code></pre></details><details><summary>版本对照　qwen3_moe.py</summary><pre><code>两份文件逐字节一致。<br/>SHA-256  0044a217669f3d29d15e0a7b7c28f6c50f244444a021ffa739fd1c27b89a7937</code></pre></details><details><summary>版本对照　ops/mm_encoder_attention.py</summary><pre><code>两份文件逐字节一致。<br/>SHA-256  07c8523c4c427660a565d336259dbdfe1852a112c4b0c3b40ca3a34ba34dc679</code></pre></details></section><section id="s3"><em>第 03 节</em><h2>从一次请求找到三个热点区间</h2><p>Thinking 这里讨论多模态输入到文本输出。音视频编码主要影响首 token，语言模型既处理整段输入，也在逐 token 生成时反复执行。用阶段拆分能避免把所有 Attention 归到同一个模块。</p>
+<div class="flow"><div>音频 · 32 层<br/>视觉 · 27 层</div>→<div>特征合并<br/>多模态位置</div>→<div>48 层 Thinker<br/>Prefill</div>→<div>逐步生成<br/>Decode</div></div><div class="scroll"><table>
+<thead>
+<tr>
+<th>模块</th>
+<th>模型配置与调用顺序</th>
+<th>优先观察</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Audio Encoder</td>
+<td>3 层步长 2 的 Conv2d + GELU → 有效帧与分块 → 32 层编码器 → 投影</td>
+<td>卷积、分块重排、序列长度回传、编码耗时</td>
+</tr>
+<tr>
+<td>Vision Encoder</td>
+<td>Conv3d patch 投影 → 27 层视觉 Transformer → Merger 与 DeepStack</td>
+<td>帧数、视觉 token、Pad、Attention 以及多尺度特征合并</td>
+</tr>
+<tr>
+<td>Thinker 文本骨干</td>
+<td>48 层，隐藏维度 2048，32 个 Q 头、4 个 KV 头、每头 128 维，128 个专家选 8 个</td>
+<td>Prefill 看长序列和专家吞吐，Decode 看 KV 访问、小矩阵和通信等待</td>
+</tr>
+</tbody>
+</table></div>
+<p>视觉配置在索引 8、16、24 取多尺度特征。Omni 通过自己的 DeepStack 路径加入前几层语言模型。音频和视觉分支还用到 LayerNorm，不能把所有归一化都称为 RMSNorm。</p>
+<p><strong>一个估算</strong>　单请求串行近似下，总耗时 ≈ TTFT + (输出长度 − 1) × TPOT。假设输出 512 个 token，每步节省 1 ms 可累计约 511 ms。只执行一次的编码阶段节省 50 ms，主要体现在首字。并发吞吐需另行测量。</p>
+<p><a href="https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Thinking/blob/main/config.json">模型配置</a> · <a href="https://github.com/vllm-project/vllm/blob/v0.19.0/vllm/model_executor/models/qwen3_omni_moe_thinker.py#L436-L500">音频前向</a> · <a href="https://github.com/vllm-project/vllm/blob/v0.19.0/vllm/model_executor/models/qwen3_omni_moe_thinker.py#L980-L1104">视觉与 DeepStack</a> · <a href="https://github.com/vllm-project/vllm/blob/v0.19.0/vllm/model_executor/models/qwen3_moe.py#L370-L436">MoE Decoder</a></p>
+<details><summary>多尺度特征如何注入语言模型　·　0.19.0qwen3_omni_moe_thinker.py</summary><pre><code><i>1086</i>         ):
+<i>1087</i>             layer_idx = layer_idx + self.start_layer
+<i>1088</i> 
+<i>1089</i>             hidden_states, residual = layer(
+<i>1090</i>                 positions,
+<i>1091</i>                 hidden_states,
+<i>1092</i>                 residual,
+<i>1093</i>             )
+<i>1094</i> 
+<i>1095</i>             if deepstack_input_embeds is not None and layer_idx in range(
+<i>1096</i>                 0, len(deepstack_input_embeds)
+<i>1097</i>             ):
+<i>1098</i>                 hidden_states = (
+<i>1099</i>                     hidden_states
+<i>1100</i>                     + deepstack_input_embeds[f"deepstack_input_embeds_{layer_idx}"]
+<i>1101</i>                 )
+<i>1102</i> 
+<i>1103</i>         if not get_pp_group().is_last_rank:</code></pre></details></section><section id="s4"><em>第 04 节</em><h2>为什么画面要补到 128，声音却不用？</h2><p>FlashAttention 将 Q、K、V 分块，在片上维护 Softmax 所需的最大值、归一化和及累积输出，避免把完整注意力矩阵反复写回 HBM。对于稠密注意力，序列长度上的计算复杂度仍为平方级。接下来要区分序列维度和每头维度。</p>
+<h3>视觉分支为什么可能频繁出现 Pad</h3>
+<p><a href="https://github.com/vllm-project/vllm/blob/v0.19.0/vllm/model_executor/models/qwen2_5_vl.py#L325-L358">视觉注意力</a> 用投影宽度除以头数。<a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/ops/mm_encoder_attention.py#L137-L175">Ascend 编码器</a> 对严格大于 64 且小于 128 的 head_size，在 Q、K、V 最后一维补零，Attention 后切回原宽度。缩放系数沿用原始头维度。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>输入分支</th>
+<th>每头维度</th>
+<th>这个分支实际做什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>音频</td>
+<td>1280 ÷ 20 = 64</td>
+<td>等于下界，跳过该补齐分支</td>
+</tr>
+<tr>
+<td>图像或视频</td>
+<td>1152 ÷ 16 = 72</td>
+<td>72 → 128 → 72。补齐后单个 Q、K 或 V 的逻辑元素数为原来的 1.78 倍</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>多了将近八成元素，会慢八成吗？</strong> 对齐也可能提高硬件利用率。先看 Pad 是否独立执行、是否有切片后连续化，再以相同输入比较“补齐 + Attention + 输出整理”总耗时。只有目标内核支持 72 维并通过数值校验后，才考虑去掉显式补齐。</p>
+<h3>32 层都用同一份长度，能不能只拿一次？</h3>
+<p>视觉分支在进入各层前调用 maybe_compute_seq_lens，并向下传 sequence_lengths。音频分支在循环前生成 cu_seqlens，每层调用时只传累积长度和 max_seqlen。Ascend 回退路径执行 <code>torch.diff(cu_seqlens).to("cpu")</code>。若边界已在 CPU 上，就没有这笔 D2H。</p>
+<p><strong>举例</strong>　分块边界 [0, 100, 160] 对应长度 [100, 60]。若 32 层重复从设备取回同一份长度，理论上可以将这类取回从 32 次缩到 1 次。建议在每次音频前向中复用 CPU 长度，保留原始边界供其他后端使用。不要跨不同请求复用。旧接口还会在每层重做累加与列表转换，应分别计时。</p>
+<p><strong>后续版本</strong>　4 月 28 日主线升级至 vLLM 0.19.1，4 月 29 日才合入 <a href="https://github.com/vllm-project/vllm-ascend/pull/8671">#8671</a>。其 <a href="https://github.com/vllm-project/vllm-ascend/blob/v0.19.1rc1/vllm_ascend/device/device_op.py#L293-L307">基础适配器</a> 直接接收每段长度并调用 _npu_flash_attention_unpad。<a href="https://github.com/vllm-project/vllm-ascend/blob/v0.19.1rc1/vllm_ascend/device/device_op.py#L609-L633">A5 分支</a> 继续使用累积边界与 npu_fusion_attention。unpad 指变长序列处理，不代表取消了视觉每头维度补齐。</p>
+<details><summary>长度、补齐与 Attention 调用　·　mm_encoder_attention.py</summary><pre><code><i>137</i>         if sequence_lengths is not None:
+<i>138</i>             # Use pre-compute seq_lens before vision blocks.
+<i>139</i>             if sequence_lengths.device.type != "cpu":
+<i>140</i>                 sequence_lengths = sequence_lengths.to("cpu")
+<i>141</i>             seq_lens_cpu = sequence_lengths
+<i>142</i>         else:
+<i>143</i>             # Convert cu_seqlens to seq_lens and move it to CPU, since FA requires CPU seq_lens.
+<i>144</i>             # NOTE: This will considerably hurt performance.
+<i>145</i>             cu_seqlens = self._maybe_compute_cu_seqlens(bsz, q_len, cu_seqlens)
+<i>146</i>             seq_lens_cpu = torch.diff(cu_seqlens).to("cpu")
+<i>147</i> 
+<i>148</i>         # q, k, v: [b, s, head, head_dim] -&gt; [b * s, head, head_dim]
+<i>149</i>         q, k, v = self._reshape_qkv_to_3d(query, key, value, bsz, q_len, kv_len)
+<i>150</i> 
+<i>151</i>         if self.enable_pad:
+<i>152</i>             origin_shape = q.shape[-1]
+<i>153</i>             pad_len = MAX_PAD_SIZE - origin_shape
+<i>154</i>             # [b * s, head, head_dim] -&gt; [b * s, head, MAX_PAD_SIZE]
+<i>155</i>             q = F.pad(q, (0, pad_len), mode="constant", value=0)
+<i>156</i>             k = F.pad(k, (0, pad_len), mode="constant", value=0)
+<i>157</i>             v = F.pad(v, (0, pad_len), mode="constant", value=0)
+<i>158</i> 
+<i>159</i>         seq_lens_cpu = list(seq_lens_cpu.cumsum(0))
+<i>160</i> 
+<i>161</i>         context_layer = torch_npu.npu_fusion_attention(
+<i>162</i>             query=q,
+<i>163</i>             key=k,
+<i>164</i>             value=v,
+<i>165</i>             actual_seq_qlen=seq_lens_cpu,
+<i>166</i>             actual_seq_kvlen=seq_lens_cpu,
+<i>167</i>             head_num=self.num_heads,
+<i>168</i>             scale=self.scale_value,
+<i>169</i>             input_layout="TND",
+<i>170</i>         )[0]
+<i>171</i> 
+<i>172</i>         if self.enable_pad:
+<i>173</i>             context_layer = context_layer[..., :origin_shape]
+<i>174</i> </code></pre></details><details><summary>音频分块边界如何进入多层循环　·　0.19.0qwen3_omni_moe_thinker.py</summary><pre><code><i>473</i>         # Compute cumulative sequence lengths for chunked attention
+<i>474</i>         cu_chunk_lens = [0]
+<i>475</i>         window_aftercnn = padded_mask_after_cnn.shape[-1] * (
+<i>476</i>             self.n_window_infer // (self.n_window * 2)
+<i>477</i>         )
+<i>478</i>         # Use tolist() for efficient batch conversion from tensor to Python
+<i>479</i>         for cnn_len in aftercnn_lens.tolist():
+<i>480</i>             num_full_chunks = cnn_len // window_aftercnn
+<i>481</i>             remainder = cnn_len % window_aftercnn
+<i>482</i>             cu_chunk_lens.extend([window_aftercnn] * num_full_chunks)
+<i>483</i>             if remainder:
+<i>484</i>                 cu_chunk_lens.append(remainder)
+<i>485</i>         cu_seqlens = torch.tensor(cu_chunk_lens, device=aftercnn_lens.device).cumsum(
+<i>486</i>             -1, dtype=torch.int32
+<i>487</i>         )
+<i>488</i> 
+<i>489</i>         max_seqlen = self.compute_attn_mask_seqlen(cu_seqlens)
+<i>490</i> 
+<i>491</i>         # Apply transformer layers
+<i>492</i>         for encoder_layer in self.layers:
+<i>493</i>             hidden_states = encoder_layer(
+<i>494</i>                 hidden_states,
+<i>495</i>                 cu_seqlens,
+<i>496</i>                 max_seqlen,
+<i>497</i>             )</code></pre></details><details><summary>视觉长度如何传给各层　·　0.19.0qwen3_omni_moe_thinker.py</summary><pre><code><i>983</i>         sequence_lengths = MMEncoderAttention.maybe_compute_seq_lens(
+<i>984</i>             self.attn_backend,
+<i>985</i>             cu_seqlens_np,
+<i>986</i>             self.device,
+<i>987</i>         )
+<i>988</i> 
+<i>989</i>         hidden_states_list = []
+<i>990</i>         deepstack_visual_indexes = self.deepstack_visual_indexes
+<i>991</i> 
+<i>992</i>         for layer_num, blk in enumerate(self.blocks):
+<i>993</i>             hidden_states = blk(
+<i>994</i>                 hidden_states,
+<i>995</i>                 cu_seqlens=cu_seqlens,
+<i>996</i>                 rotary_pos_emb_cos=rotary_pos_emb_cos,
+<i>997</i>                 rotary_pos_emb_sin=rotary_pos_emb_sin,
+<i>998</i>                 max_seqlen=max_seqlen,
+<i>999</i>                 sequence_lengths=sequence_lengths,
+<i>1000</i>             )</code></pre></details></section><section id="s5"><em>第 05 节</em><h2>长视频 Prefill 如何利用多卡</h2><p><strong>这次补上了多模态特征和本地分片的位置映射。</strong>　Prefill Context Parallelism 沿输入序列分配工作。长视频通常带来更多视觉 token，拆分序列可以降低单卡负担，但视觉特征需要与各卡拿到的 token 逐项对应。</p>
+<p><strong>示例</strong>　假设图像占全局位置 4 到 7，编码器输出依次是 A、B、C、D。某个 rank 本地拿到位置 4、7，它需要提取 A、D。如果直接取前两个特征，模型会在错误位置读到 B。这是位置映射示意，不代表固定的实际切分策略。</p>
+<ol>
+<li><a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/worker/model_runner_v1.py#L1080-L1157">模型运行器</a> 在 PCP 大于 1、支持多模态、首个 PP rank 且模型不属于 encoder-decoder 等条件下，临时按本地布局组织预处理，完成后恢复调度状态。</li>
+<li><a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/worker/pcp_utils.py#L275-L388">PCP 管理器</a> 计算分片内命中的多模态位置，从 encoder cache 按索引提取特征。重叠位置采用先写入者优先。需要时同步 M-RoPE 位置。</li>
+<li><strong>性能推导</strong>　各卡处理部分序列，收益取决于计算节省能否覆盖重排、跨卡交换与等待。这个改动解决对齐问题，不能据此宣称音视频编码塔也被等比例切分。</li>
+</ol>
+<p><strong>验证</strong>　固定总卡数并记录 TP、DP、PCP 的组合，比较短文本和长视频，先查多模态输出是否正确，再看 Prefill 墙钟时间、首字 P95 和通信开销。若现场 PCP=1，可将此节作为长视频扩展方案。</p>
+<details><summary>切换分片调度与恢复状态　·　model_runner_v1.py</summary><pre><code><i>1080</i>         if (
+<i>1081</i>             self.pcp_size &gt; 1
+<i>1082</i>             and self.supports_mm_inputs
+<i>1083</i>             and get_pp_group().is_first_rank
+<i>1084</i>             and not self.model_config.is_encoder_decoder
+<i>1085</i>         ):
+<i>1086</i>             positions_np = (
+<i>1087</i>                 self.positions.np
+<i>1088</i>                 if hasattr(self.positions, "np")
+<i>1089</i>                 else self._positions_np_buf
+<i>1090</i>             )
+<i>1091</i>             local_num_sched, local_total = self.pcp_manager.get_local_schedule_layout()
+<i>1092</i>             restore_state = self.pcp_manager.maybe_localize_scheduler_output_for_mm_preprocess(
+<i>1093</i>                 scheduler_output=scheduler_output,
+<i>1094</i>                 req_ids=self.input_batch.req_ids,
+<i>1095</i>                 requests=self.requests,
+<i>1096</i>                 positions_np=positions_np,
+<i>1097</i>                 local_num_scheduled_tokens=local_num_sched,
+<i>1098</i>                 local_total_num_scheduled_tokens=local_total,
+<i>1099</i>                 encoder_cache=self.encoder_cache,
+<i>1100</i>             )
+<i>1101</i> 
+<i>1102</i>         try:
+<i>1103</i>             return super()._preprocess(
+<i>1104</i>                 scheduler_output, num_input_tokens, intermediate_tensors
+<i>1105</i>             )
+<i>1106</i>         finally:
+<i>1107</i>             if (
+<i>1108</i>                 self.pcp_size &gt; 1
+<i>1109</i>                 and self.supports_mm_inputs
+<i>1110</i>                 and get_pp_group().is_first_rank
+<i>1111</i>                 and not self.model_config.is_encoder_decoder
+<i>1112</i>             ):
+<i>1113</i>                 self.pcp_manager.restore_scheduler_output_after_mm_preprocess(
+<i>1114</i>                     scheduler_output, restore_state
+<i>1115</i>                 )</code></pre></details><details><summary>按位置索引抽取特征　·　pcp_utils.py</summary><pre><code><i>320</i>                     keep_mask = is_embed_np[rel_positions]
+<i>321</i>                     if not keep_mask.any():
+<i>322</i>                         continue
+<i>323</i>                     local_indices = local_indices[keep_mask]
+<i>324</i>                     rel_positions = rel_positions[keep_mask]
+<i>325</i>                     embed_index_map = np.cumsum(is_embed_np.astype(np.int64)) - 1
+<i>326</i>                     embed_indices = embed_index_map[rel_positions]
+<i>327</i>                 else:
+<i>328</i>                     embed_indices = rel_positions
+<i>329</i> 
+<i>330</i>                 # OR semantics for overlapping mm features: keep first writer.
+<i>331</i>                 keep_new = ~req_taken_mask[local_indices]
+<i>332</i>                 if not keep_new.any():
+<i>333</i>                     continue
+<i>334</i>                 local_indices = local_indices[keep_new]
+<i>335</i>                 embed_indices = embed_indices[keep_new]
+<i>336</i>                 req_taken_mask[local_indices] = True
+<i>337</i> 
+<i>338</i>                 encoder_output = encoder_cache.get(mm_hash)
+<i>339</i>                 assert encoder_output is not None, f"Encoder cache miss for {mm_hash}."
+<i>340</i>                 embed_index_tensor = torch.from_numpy(embed_indices.astype(np.int64)).to(
+<i>341</i>                     device=encoder_output.device,
+<i>342</i>                     non_blocking=True,
+<i>343</i>                 )
+<i>344</i>                 mm_embeds_item = torch.index_select(encoder_output, 0, embed_index_tensor)
+<i>345</i>                 mm_embeds_req.append(mm_embeds_item)
+<i>346</i>                 req_mm_local_indices.append(local_indices.astype(np.int64, copy=False))
+<i>347</i>                 is_mm_embed[req_start_idx + local_indices] = True
+<i>348</i> </code></pre></details></section><section id="s6"><em>第 06 节</em><h2>一行残差处理，怎么影响算子融合？</h2><p>RMSNorm 对向量 x 计算 x × rsqrt(mean(x²) + ε) × γ。它不需要减均值。归一化、残差相加和旋转位置编码常产生多次中间读写，因此值得检查融合边界。</p>
+<h3>路径 A　Q、K 归一化与多模态旋转编码</h3>
+<p><code>QKV 投影 → 拆分 Q/K/V → 每头 Q/K RMSNorm → M-RoPE → Attention → 输出投影</code></p>
+<p><a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/patch/worker/patch_qwen3vl.py#L35-L72">Ascend 补丁</a> 同时替换了 Qwen3MoeAttention.forward。文件名含 VL，但这里修改的是共享类。若 rotary_emb 为 AscendMRotaryEmbedding，调用 triton_split_qkv_rmsnorm_mrope，否则走分拆路径。融合覆盖拆分、Q/K 归一化和旋转，V 不做 Q/K 归一化，投影及 Attention 核心仍在外面。</p>
+<p><strong>已有能力</strong>　旧版已有这个分支。新版的 <a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/ops/triton/linearnorm/split_qkv_rmsnorm_mrope.py#L160-L250">Triton 内核</a> 改用 tl 自带切片接口。比对时看是否仍有独立 Q/K Norm、旋转和格式转换，统计整段耗时。单独的 split 可能只是视图，不能把每个逻辑步骤都算成一次 HBM 写回。</p>
+<h3>路径 B　TP 输出投影与残差归一化</h3>
+<p><code>未量化 GEMM → TP AllReduce → maybe_chunk_residual → Add + RMSNorm</code></p>
+<p>旧版用 <a href="https://github.com/vllm-project/vllm-ascend/blob/v0.18.0/vllm_ascend/patch/worker/patch_unquantized_gemm.py">monkey patch</a> 注册未量化 GEMM。新版在 <a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/ops/linear.py#L47-L87">Ascend 线性层</a> 正式注册并调用该自定义算子，底层仍调用 F.linear。<a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/compilation/passes/allreduce_rmsnorm_fusion_pass.py#L56-L82">图优化 Pass</a> 同步匹配实际残差节点，在满足条件时替换为 matmul_allreduce_add_rmsnorm，末层匹配还补了返回值。</p>
+<p><strong>为什么能省时间</strong>　融合有机会将部分矩阵计算和归约流水执行，减少完整中间张量的落地及算子下发。TP 各卡仍需交换数据。减少的是暴露在关键路径上的时间。</p>
+<p><strong>命中门槛</strong>　检查实际编译后端、Pass 开关、TP 通信、无偏置的未量化 GEMM 和残差结构。<a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/compilation/passes/allreduce_rmsnorm_fusion_pass.py#L141-L159">代码</a> 的门槛是 compile_range.start &gt; 512，指编译区间起点。它和单次请求的上下文长度、单步 Decode 的 token 数是不同的概念。查看编译日志中该 Pass 的替换计数，再查实际算子。</p>
+<h3>生成阶段还要看 KV Cache</h3>
+<p><a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/attention/attention_v1.py#L1036-L1051">语言模型注意力</a> 根据状态与配置选择 Paged Attention 或 Fused Infer Attention。不能把编码器的 npu_fusion_attention 与语言模型的 npu_fused_infer_attention_score 合并归因。Decode 每一步新增的 Q 较少，但需要读历史 K、V。固定 batch 后改变上下文长度，可观察这一段是否随之变慢。</p>
+<p>按 BF16、48 层、4 个 KV 头、每头 128 维估算，单 token 的 K+V 为 2 × 48 × 4 × 128 × 2 = 98,304 字节，即 96 KiB。32,768 个 token 约 3 GiB。这是单序列跨卡逻辑总量，未计分块、复制、缓存共享和对齐。W8A8 权重量化不会自动将 KV 变为 INT8。</p>
+<details><summary>Q/K 归一化与 M-RoPE 分支　·　patch_qwen3vl.py</summary><pre><code><i>35</i> def forward_with_split_qkv_rmsnorm_mrope(self, positions: torch.Tensor, hidden_states: torch.Tensor):
+<i>36</i>     qkv, _ = self.qkv_proj(hidden_states)
+<i>37</i>     if isinstance(self.rotary_emb, AscendMRotaryEmbedding):
+<i>38</i>         cos_sin = self.rotary_emb.cos_sin_cache[positions]
+<i>39</i>         if cos_sin.device != qkv.device:
+<i>40</i>             cos_sin = cos_sin.to(qkv.device)
+<i>41</i>         if cos_sin.dtype != qkv.dtype:
+<i>42</i>             cos_sin = cos_sin.to(qkv.dtype)
+<i>43</i>         q, k, v, _ = torch.ops.vllm.triton_split_qkv_rmsnorm_mrope(
+<i>44</i>             qkv=qkv,
+<i>45</i>             q_weight=self.q_norm.weight,
+<i>46</i>             k_weight=self.k_norm.weight,
+<i>47</i>             cos_sin=cos_sin,
+<i>48</i>             num_q_heads=self.num_heads,
+<i>49</i>             num_kv_heads=self.num_kv_heads,
+<i>50</i>             head_size=self.head_dim,
+<i>51</i>             eps=self.q_norm.variance_epsilon,
+<i>52</i>             mrope_section=self.rotary_emb.mrope_section,
+<i>53</i>             is_interleaved=self.rotary_emb.mrope_interleaved,
+<i>54</i>             rope_dim=self.rotary_emb.rotary_dim,
+<i>55</i>         )
+<i>56</i>     else:
+<i>57</i>         q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1)
+<i>58</i>         q_by_head = q.view(*q.shape[:-1], q.shape[-1] // self.head_dim, self.head_dim)
+<i>59</i>         q_by_head = self.q_norm(q_by_head)
+<i>60</i>         q = q_by_head.view(q.shape)
+<i>61</i>         k_by_head = k.view(*k.shape[:-1], k.shape[-1] // self.head_dim, self.head_dim)
+<i>62</i>         k_by_head = self.k_norm(k_by_head)
+<i>63</i>         k = k_by_head.view(k.shape)
+<i>64</i>         q, k = self.rotary_emb(positions, q, k)
+<i>65</i>     attn_output = self.attn(q, k, v)
+<i>66</i>     output, _ = self.o_proj(attn_output)
+<i>67</i>     return output
+<i>68</i> 
+<i>69</i> 
+<i>70</i> Qwen3Attention.forward = forward_with_split_qkv_rmsnorm_mrope
+<i>71</i> Qwen3MoeAttention.forward = forward_with_split_qkv_rmsnorm_mrope</code></pre></details><details><summary>版本对照　ops/linear.py</summary><pre><code><span class="del">--- 0.18.0
+</span><span class="add">+++ 0.19.0
+</span><span class="range">@@ -40,2 +40,3 @@
+</span><span class=""> from vllm.model_executor.utils import set_weight_attrs
+</span><span class="add">+from vllm.utils.torch_utils import direct_register_custom_op
+</span><span class=""> 
+</span><span class="range">@@ -43,2 +44,28 @@
+</span><span class=""> from vllm_ascend.utils import enable_sp, maybe_trans_nz
+</span><span class="add">+
+</span><span class="add">+
+</span><span class="add">+def unquantized_gemm(
+</span><span class="add">+    x: torch.Tensor,
+</span><span class="add">+    weight: torch.Tensor,
+</span><span class="add">+    bias: torch.Tensor | None = None,
+</span><span class="add">+) -&gt; torch.Tensor:
+</span><span class="add">+    return torch.nn.functional.linear(x, weight, bias)
+</span><span class="add">+
+</span><span class="add">+
+</span><span class="add">+def unquantized_gemm_fake(
+</span><span class="add">+    x: torch.Tensor,
+</span><span class="add">+    weight: torch.Tensor,
+</span><span class="add">+    bias: torch.Tensor | None = None,
+</span><span class="add">+) -&gt; torch.Tensor:
+</span><span class="add">+    output_shape = (x.shape[0], weight.shape[0])
+</span><span class="add">+    return torch.empty(output_shape, dtype=x.dtype, device=x.device)
+</span><span class="add">+
+</span><span class="add">+
+</span><span class="add">+direct_register_custom_op(
+</span><span class="add">+    op_name="unquantized_gemm",
+</span><span class="add">+    op_func=unquantized_gemm,
+</span><span class="add">+    fake_impl=unquantized_gemm_fake,
+</span><span class="add">+    mutates_args=[],
+</span><span class="add">+    dispatch_key="PrivateUse1",
+</span><span class="add">+)
+</span><span class=""> 
+</span><span class="range">@@ -52,2 +79,10 @@
+</span><span class="">             layer.weight.data = maybe_trans_nz(layer.weight.data)
+</span><span class="add">+
+</span><span class="add">+    def apply(
+</span><span class="add">+        self,
+</span><span class="add">+        layer: torch.nn.Module,
+</span><span class="add">+        x: torch.Tensor,
+</span><span class="add">+        bias: torch.Tensor | None = None,
+</span><span class="add">+    ) -&gt; torch.Tensor:
+</span><span class="add">+        return torch.ops.vllm.unquantized_gemm(x, layer.weight, bias)
+</span><span class=""> 
+</span></code></pre></details><details><summary>版本对照　compilation/passes/allreduce_rmsnorm_fusion_pass.py</summary><pre><code><span class="del">--- 0.18.0
+</span><span class="add">+++ 0.19.0
+</span><span class="range">@@ -17,4 +17,3 @@
+</span><span class=""> import torch
+</span><span class="del">-from torch._inductor.pattern_matcher import Match, PatternMatcherPass, PatternPrettyPrinter
+</span><span class="del">-from vllm.compilation.passes.inductor_pass import get_pass_context
+</span><span class="add">+from torch._inductor.pattern_matcher import PatternMatcherPass, PatternPrettyPrinter
+</span><span class=""> from vllm.compilation.passes.vllm_inductor_pass import VllmInductorPass
+</span><span class="range">@@ -27,3 +26,2 @@
+</span><span class=""> from vllm_ascend.compilation.passes.base_pattern import BasePattern
+</span><span class="del">-from vllm_ascend.compilation.passes.utils.npugraph_ex_utils_check import extra_stream_scope_check
+</span><span class=""> 
+</span><span class="range">@@ -31,10 +29,2 @@
+</span><span class=""> ALLREDUCE_NORM_FUSE_THRESHOLD = 512
+</span><span class="del">-
+</span><span class="del">-
+</span><span class="del">-def get_compile_range_and_extra_stream_check():
+</span><span class="del">-    def check_func(match: Match) -&gt; bool:
+</span><span class="del">-        compile_range = get_pass_context().compile_range
+</span><span class="del">-        return extra_stream_scope_check(match) and compile_range.start &gt; ALLREDUCE_NORM_FUSE_THRESHOLD
+</span><span class="del">-
+</span><span class="del">-    return check_func
+</span><span class=""> 
+</span><span class="range">@@ -69,6 +59,6 @@
+</span><span class="">             all_reduce_ = tensor_model_parallel_all_reduce(mm)
+</span><span class="del">-            output = torch.ops._C_ascend.npu_add_rms_norm_bias(all_reduce_, residual, rms_norm_weight, None)
+</span><span class="add">+            chunked_residual = torch.ops.vllm.maybe_chunk_residual(all_reduce_, residual)
+</span><span class="add">+            output = torch.ops._C_ascend.npu_add_rms_norm_bias(all_reduce_, chunked_residual, rms_norm_weight, None)
+</span><span class="">             out0 = output[0]
+</span><span class="">             out1 = output[2]
+</span><span class="del">-
+</span><span class="">             return out0, out1
+</span><span class="range">@@ -94,5 +84,2 @@
+</span><span class="">         return replacement
+</span><span class="del">-
+</span><span class="del">-    def get_extra_stream_scope_check(self):
+</span><span class="del">-        return get_compile_range_and_extra_stream_check()
+</span><span class=""> 
+</span><span class="range">@@ -121,4 +108,4 @@
+</span><span class="">             all_reduce_ = tensor_model_parallel_all_reduce(mm)
+</span><span class="del">-            output = torch.ops._C_ascend.npu_add_rms_norm_bias(all_reduce_, residual, rms_norm_weight, None)
+</span><span class="del">-
+</span><span class="add">+            chunked_residual = torch.ops.vllm.maybe_chunk_residual(all_reduce_, residual)
+</span><span class="add">+            output = torch.ops._C_ascend.npu_add_rms_norm_bias(all_reduce_, chunked_residual, rms_norm_weight, None)
+</span><span class="">             return output[0]
+</span><span class="range">@@ -141,7 +128,5 @@
+</span><span class="">             )
+</span><span class="add">+            return out0
+</span><span class=""> 
+</span><span class="">         return replacement
+</span><span class="del">-
+</span><span class="del">-    def get_extra_stream_scope_check(self):
+</span><span class="del">-        return get_compile_range_and_extra_stream_check()
+</span><span class=""> 
+</span></code></pre></details><details><summary>版本对照　ops/triton/linearnorm/split_qkv_rmsnorm_mrope.py</summary><pre><code><span class="del">--- 0.18.0
+</span><span class="add">+++ 0.19.0
+</span><span class="range">@@ -22,3 +22,3 @@
+</span><span class=""> 
+</span><span class="del">-from vllm_ascend.ops.triton.triton_utils import extract_slice, get_vectorcore_num, insert_slice
+</span><span class="add">+from vllm_ascend.ops.triton.triton_utils import get_vectorcore_num
+</span><span class=""> 
+</span><span class="range">@@ -88,3 +88,3 @@
+</span><span class="">             )
+</span><span class="del">-            in_q_tensor = extract_slice(
+</span><span class="add">+            in_q_tensor = tl.extract_slice(
+</span><span class="">                 in_q_gate_tensor,
+</span><span class="range">@@ -94,3 +94,3 @@
+</span><span class="">             )
+</span><span class="del">-            in_gate_tensor = extract_slice(
+</span><span class="add">+            in_gate_tensor = tl.extract_slice(
+</span><span class="">                 in_q_gate_tensor,
+</span><span class="range">@@ -164,3 +164,3 @@
+</span><span class="">         # q-mrope
+</span><span class="del">-        x1 = extract_slice(
+</span><span class="add">+        x1 = tl.extract_slice(
+</span><span class="">             q_normalized,
+</span><span class="range">@@ -170,3 +170,3 @@
+</span><span class="">         )
+</span><span class="del">-        x2 = extract_slice(
+</span><span class="add">+        x2 = tl.extract_slice(
+</span><span class="">             q_normalized,
+</span><span class="range">@@ -177,3 +177,3 @@
+</span><span class="">         cat_x = tl.zeros((num_q_heads, rope_dim), dtype=tl.float32)
+</span><span class="del">-        cat_x = insert_slice(
+</span><span class="add">+        cat_x = tl.insert_slice(
+</span><span class="">             cat_x,
+</span><span class="range">@@ -184,3 +184,3 @@
+</span><span class="">         )
+</span><span class="del">-        cat_x = insert_slice(
+</span><span class="add">+        cat_x = tl.insert_slice(
+</span><span class="">             cat_x,
+</span><span class="range">@@ -192,3 +192,3 @@
+</span><span class="">         if IS_PARTIAL_ROPE:
+</span><span class="del">-            orig_qk = extract_slice(
+</span><span class="add">+            orig_qk = tl.extract_slice(
+</span><span class="">                 q_normalized,
+</span><span class="range">@@ -203,3 +203,3 @@
+</span><span class="">         # k-mrope
+</span><span class="del">-        y1 = extract_slice(
+</span><span class="add">+        y1 = tl.extract_slice(
+</span><span class="">             k_normalized,
+</span><span class="range">@@ -209,3 +209,3 @@
+</span><span class="">         )
+</span><span class="del">-        y2 = extract_slice(
+</span><span class="add">+        y2 = tl.extract_slice(
+</span><span class="">             k_normalized,
+</span><span class="range">@@ -216,3 +216,3 @@
+</span><span class="">         cat_y = tl.zeros((num_kv_heads, rope_dim), dtype=tl.float32)
+</span><span class="del">-        cat_y = insert_slice(
+</span><span class="add">+        cat_y = tl.insert_slice(
+</span><span class="">             cat_y,
+</span><span class="range">@@ -223,3 +223,3 @@
+</span><span class="">         )
+</span><span class="del">-        cat_y = insert_slice(
+</span><span class="add">+        cat_y = tl.insert_slice(
+</span><span class="">             cat_y,
+</span><span class="range">@@ -231,3 +231,3 @@
+</span><span class="">         if IS_PARTIAL_ROPE:
+</span><span class="del">-            orig_qk = extract_slice(
+</span><span class="add">+            orig_qk = tl.extract_slice(
+</span><span class="">                 k_normalized,
+</span><span class="range">@@ -242,3 +242,3 @@
+</span><span class="">         if IS_PARTIAL_ROPE:
+</span><span class="del">-            q_normalized = insert_slice(
+</span><span class="add">+            q_normalized = tl.insert_slice(
+</span><span class="">                 q_normalized,
+</span><span class="range">@@ -249,3 +249,3 @@
+</span><span class="">             )
+</span><span class="del">-            k_normalized = insert_slice(
+</span><span class="add">+            k_normalized = tl.insert_slice(
+</span><span class="">                 k_normalized,
+</span></code></pre></details></section><section id="s7"><em>第 07 节</em><h2>128 个专家，怎么还在算小矩阵？</h2><p>路由先从 128 个专家中为每个 token 选 8 个，再按专家重排。每个专家的输入行数可能不同，所以把多组不同 M 的矩阵乘组织成 Grouped MatMul。它能减少逐专家下发开销，但仍要处理路由选中的全部有效计算。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>以 256 个有效 token 为例</th>
+<th>可推导的数量</th>
+<th>看报告时的含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Top-8 路由</td>
+<td>256 × 8 = 2,048 个 token–专家分配</td>
+<td>不等于 2,048 次 kernel 调用</td>
+</tr>
+<tr>
+<td>完全均衡时</td>
+<td>2,048 ÷ 128 = 16 行/专家</td>
+<td>真实行数不均。小批 Decode 时许多专家可能没有输入</td>
+</tr>
+<tr>
+<td>每个专家的第一组投影</td>
+<td>[M, 2048] × [2048, 1536]</td>
+<td>1536 = 2 × 768，代表 gate 与 up 两组输出</td>
+</tr>
+<tr>
+<td>SwiGLU 和下投影</td>
+<td>SiLU(gate) × up 得 [M, 768]，再乘 [768, 2048]</td>
+<td>此处为逻辑形状，实际会受 TP、转置和布局影响</td>
+</tr>
+</tbody>
+</table></div>
+<h3>先确认精度，再讲对应路径</h3>
+<p><strong>BF16</strong>　<a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/ops/fused_moe/moe_mlp.py#L339-L369">非量化 MLP</a> 通常是 GMM1 → npu_swiglu → GMM2。用每次调用的 token 数和专家负载解释小矩阵利用率。新版兼容 activation 枚举，标准 SwiGLU 计算主链保持不变。</p>
+<p><strong>W8A8 动态量化</strong>　<a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/quantization/methods/w8a8_dynamic.py#L81-L97">普通线性层</a> 先对激活做动态量化，随后调用 npu_quant_matmul。对形如 [N, 1, K] 的特定输入，临时压掉单例维再恢复，是形状适配。权重元素从 BF16 的 2 字节变为 INT8 的 1 字节，但量化、尺度、未量化层与工作区仍需计入。</p>
+<p><strong>量化 MoE</strong>　<a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/ops/fused_moe/moe_mlp.py#L140-L203">专家计算分支</a> 可将第一组矩阵乘、SwiGLU 和量化合并，下投影 GMM2 保留。不同后端也可能分成 GMM1 → Dequant/SwiGLU/Quant → GMM2。fusion、dynamic_eplb、量化格式与自定义算子支持共同影响选择。</p>
+<p><strong>用数字理解访存</strong>　以 2,048 个分配、宽 1,536 为例，若第一组输出完整按 INT32 落地，大小为 12 MiB。若融合完全避免一次写出和一次读回，逻辑流量少 24 MiB。实际缓存命中、数据类型和分片决定物理流量。这个计算用于解释原因，不能代替带宽实测。</p>
+<p><strong>版本差异</strong>　新版扩展了激活和权重量化类型参数、共享专家路由与部分融合通信参数。原本就存在的 GMM + SwiGLU + Quant 要列为可用能力。对照实验先在同一精度下看融合开关，再单独对比精度和任务质量。</p>
+<details><summary>非量化专家 MLP　·　moe_mlp.py</summary><pre><code><i>339</i>     act_name = getattr(activation, "value", activation)
+<i>340</i> 
+<i>341</i>     gate_up_out = torch_npu.npu_grouped_matmul(
+<i>342</i>         x=[hidden_states],
+<i>343</i>         weight=[w1],
+<i>344</i>         bias=[w1_bias.to(dtype=torch.float32)] if w1_bias is not None else None,
+<i>345</i>         split_item=2,
+<i>346</i>         group_list_type=group_list_type,
+<i>347</i>         group_type=0,
+<i>348</i>         group_list=group_list,
+<i>349</i>     )[0]
+<i>350</i> 
+<i>351</i>     if act_name == "swigluoai":
+<i>352</i>         num_experts, _, hidden_size = w1.shape
+<i>353</i>         gate_up_out = AscendSwigluOAIAndMul.swiglu_oai_forward(gate_up_out.view(-1, hidden_size))
+<i>354</i>     else:
+<i>355</i>         gate_up_out = torch_npu.npu_swiglu(gate_up_out)
+<i>356</i> 
+<i>357</i>     if topk_scales is not None:
+<i>358</i>         gate_up_out *= topk_scales
+<i>359</i> 
+<i>360</i>     hidden_states = torch_npu.npu_grouped_matmul(
+<i>361</i>         x=[gate_up_out],
+<i>362</i>         weight=[w2],
+<i>363</i>         bias=[w2_bias.to(dtype=torch.float32)] if w2_bias is not None else None,
+<i>364</i>         split_item=2,
+<i>365</i>         group_list_type=group_list_type,
+<i>366</i>         group_type=0,
+<i>367</i>         group_list=group_list,
+<i>368</i>     )[0]
+<i>369</i>     return hidden_states</code></pre></details><details><summary>量化融合分支　·　moe_mlp.py</summary><pre><code><i>144</i>         if _custom_gmm_swiglu_enabled(fusion, dynamic_eplb) and not use_mxfp_quant:
+<i>145</i>             # gmm1: gate_up_proj &amp; act_fn: swiglu
+<i>146</i>             hidden_states, swiglu_out_scale, _ = torch.ops._C_ascend.grouped_matmul_swiglu_quant_weight_nz_tensor_list(
+<i>147</i>                 x=hidden_states,
+<i>148</i>                 weight=w1,
+<i>149</i>                 weight_scale=w1_scale,
+<i>150</i>                 x_scale=pertoken_scale,
+<i>151</i>                 group_list=cumsum_group_list(group_list, group_list_type, 0),
+<i>152</i>             )
+<i>153</i>         elif use_gmm_swiglu_quant_fusion:
+<i>154</i>             # gmm1: gate_up_proj &amp; act_fn: swiglu
+<i>155</i>             hidden_states, swiglu_out_scale, _ = DeviceOperator.npu_grouped_matmul_swiglu_quant(
+<i>156</i>                 x=hidden_states,
+<i>157</i>                 weight=_require_single_tensor_for_swiglu_quant(w1, name="w1"),
+<i>158</i>                 group_list=cumsum_group_list(group_list, group_list_type, 0),
+<i>159</i>                 weight_scale=_require_single_tensor_for_swiglu_quant(w1_scale, name="w1_scale"),
+<i>160</i>                 x_scale=pertoken_scale,
+<i>161</i>                 bias=None,
+<i>162</i>                 use_mxfp_quant=use_mxfp_quant,
+<i>163</i>                 act_quant_type=act_quant_type,
+<i>164</i>                 weight_quant_type=weight_quant_type,
+<i>165</i>             )
+<i>166</i>             if quantized_hidden_states is not None:
+<i>167</i>                 dispose_tensor(quantized_hidden_states)
+<i>168</i>         else:
+<i>169</i>             if w1_scale[0].dtype != torch.float32:
+<i>170</i>                 w1_scale[0] = w1_scale[0].to(torch.float32)
+<i>171</i>             # gmm1: gate_up_proj
+<i>172</i>             hidden_states = torch_npu.npu_grouped_matmul(
+<i>173</i>                 x=[hidden_states],
+<i>174</i>                 weight=w1,
+<i>175</i>                 split_item=3,
+<i>176</i>                 group_list_type=group_list_type,
+<i>177</i>                 group_type=0,
+<i>178</i>                 group_list=group_list,
+<i>179</i>                 output_dtype=torch.int32,
+<i>180</i>             )[0]
+<i>181</i>             if quantized_hidden_states is not None:
+<i>182</i>                 dispose_tensor(quantized_hidden_states)
+<i>183</i>             # act_fn: swiglu
+<i>184</i>             hidden_states, swiglu_out_scale = torch_npu.npu_dequant_swiglu_quant(
+<i>185</i>                 x=hidden_states,
+<i>186</i>                 weight_scale=w1_scale[0],
+<i>187</i>                 activation_scale=pertoken_scale,
+<i>188</i>                 bias=None,
+<i>189</i>                 quant_scale=None,
+<i>190</i>                 quant_offset=None,
+<i>191</i>                 group_index=cumsum_group_list(group_list, group_list_type, 1),
+<i>192</i>                 activate_left=True,
+<i>193</i>                 quant_mode=1,
+<i>194</i>             )
+<i>195</i>         # gmm2: down_proj
+<i>196</i>         hidden_states = DeviceOperator.npu_grouped_matmul_gmm2(
+<i>197</i>             hidden_states=hidden_states,</code></pre></details><details><summary>版本对照　ops/fused_moe/moe_mlp.py</summary><pre><code><span class="del">--- 0.18.0
+</span><span class="add">+++ 0.19.0
+</span><span class="range">@@ -162,2 +162,4 @@
+</span><span class="">                 use_mxfp_quant=use_mxfp_quant,
+</span><span class="add">+                act_quant_type=act_quant_type,
+</span><span class="add">+                weight_quant_type=weight_quant_type,
+</span><span class="">             )
+</span><span class="range">@@ -267,2 +269,4 @@
+</span><span class="">                 use_mxfp_quant=use_mxfp_quant,
+</span><span class="add">+                act_quant_type=act_quant_type,
+</span><span class="add">+                weight_quant_type=weight_quant_type,
+</span><span class="">             )
+</span><span class="range">@@ -334,2 +338,4 @@
+</span><span class=""> 
+</span><span class="add">+    act_name = getattr(activation, "value", activation)
+</span><span class="add">+
+</span><span class="">     gate_up_out = torch_npu.npu_grouped_matmul(
+</span><span class="range">@@ -344,3 +350,3 @@
+</span><span class=""> 
+</span><span class="del">-    if activation == "swigluoai":
+</span><span class="add">+    if act_name == "swigluoai":
+</span><span class="">         num_experts, _, hidden_size = w1.shape
+</span><span class="range">@@ -414,3 +420,3 @@
+</span><span class="">         mxfp = mlp_compute_input.quant.mxfp
+</span><span class="del">-        assert mxfp is not None, "mlp_compute_input.quant.mxfp is required when quant_type is MXFP8."
+</span><span class="add">+        assert mxfp is not None, "mlp_compute_input.quant.mxfp is required for MXFP quant types."
+</span><span class="">         act_quant_type = mxfp.act_quant_type or act_quant_type
+</span></code></pre></details><details><summary>版本对照　ops/fused_moe/experts_selector.py</summary><pre><code><span class="del">--- 0.18.0
+</span><span class="add">+++ 0.19.0
+</span><span class="range">@@ -37,2 +37,5 @@
+</span><span class="">     indices_type: torch.dtype | None = None,
+</span><span class="add">+    mix_placement: bool = False,
+</span><span class="add">+    num_logical_experts: int = -1,
+</span><span class="add">+    num_shared_experts: int = 0,
+</span><span class="">     global_num_experts: int = -1,
+</span><span class="range">@@ -62,3 +65,4 @@
+</span><span class="">     weight_prefetch_method = get_weight_prefetch_method()
+</span><span class="del">-    weight_prefetch_method.maybe_prefetch_moe_weight_preprocess(hidden_states, "gate_up")
+</span><span class="add">+    if weight_prefetch_method:
+</span><span class="add">+        weight_prefetch_method.maybe_prefetch_moe_weight_preprocess(hidden_states, "gate_up")
+</span><span class="">     is_support_npu_moe_gating_top_k = check_npu_moe_gating_top_k(
+</span><span class="range">@@ -101,2 +105,19 @@
+</span><span class="">         )
+</span><span class="add">+    if mix_placement:
+</span><span class="add">+        shared_expert_routing_factor = 1.0 if is_support_npu_moe_gating_top_k else (1 / routed_scaling_factor)
+</span><span class="add">+        batch_size = topk_ids.shape[0]
+</span><span class="add">+        pad_shared_expert_ids = torch.arange(
+</span><span class="add">+            num_logical_experts, num_logical_experts + num_shared_experts, dtype=topk_ids.dtype, device=topk_ids.device
+</span><span class="add">+        ).repeat(batch_size, 1)
+</span><span class="add">+
+</span><span class="add">+        pad_shared_expert_weights = torch.full(
+</span><span class="add">+            (topk_weights.shape[0], num_shared_experts),
+</span><span class="add">+            shared_expert_routing_factor,
+</span><span class="add">+            dtype=topk_weights.dtype,
+</span><span class="add">+            device=topk_weights.device,
+</span><span class="add">+        )
+</span><span class="add">+
+</span><span class="add">+        topk_ids = torch.cat([topk_ids, pad_shared_expert_ids], dim=1)
+</span><span class="add">+        topk_weights = torch.cat([topk_weights, pad_shared_expert_weights], dim=1)
+</span><span class="add">+
+</span><span class="">     return topk_weights, topk_ids
+</span></code></pre></details></section><section id="s8"><em>第 08 节</em><h2>开了 EP，为什么没看到 MC²？</h2><p>TP 切分单个矩阵，行并行输出常需归约。EP 将专家分布在不同设备上，路由后要让目标专家收到 token，并把结果按权重合回。两者可以同时存在。HCCL AllReduce 只说明发生了归约，不能单凭名字认定为专家分发。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>现场条件</th>
+<th>快照中 select_moe_comm_method 的选择</th>
+<th>解释</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>未启用 EP，或 EP 组为 1</td>
+<td>ALLGATHER 分支</td>
+<td>分支名称不代表单卡一定发起网络通信</td>
+</tr>
+<tr>
+<td>A2，EP 组大于 1</td>
+<td>每卡专家数 ≤ 24、EP 规模 ≥ 16、当步 token 不超过 MC² 容量，三者同时成立才选 MC²，否则 ALLGATHER</td>
+<td>128 个专家、TP2、DP1、PP1 且 EP=2 时，每卡 64 个专家，选 ALLGATHER</td>
+</tr>
+<tr>
+<td>A3，EP 组大于 1，融合开关为默认 0</td>
+<td>容量内 MC²，超出则 ALLTOALL</td>
+<td>需要结合当步 token，Prefill 和 Decode 可以走不同分支</td>
+</tr>
+<tr>
+<td>A3，显式开启融合</td>
+<td>还需检查模式、EP 规模、量化及投机设置</td>
+<td>普通 MC² 与 FUSED_MC2 分开判断。模式 2 在容量内还检查动态 W8A8 等条件</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/ascend_forward_context.py#L223-L299">通信选择源码</a> · <a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/envs.py#L103">融合开关</a> · <a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/ops/fused_moe/moe_comm_method.py#L264-L318">融合通信实现</a> · <a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/ops/fused_moe/token_dispatcher.py">分发实现</a></p>
+<a href="#code6" onclick="document.getElementById('code6').open=true">查看 EP 路径推演</a><h3>从时间线判断通信有没有隐藏起来</h3>
+<ul>
+<li><strong>AllGather 路径</strong>　根据并行组收集所需数据后做本地专家运算。小规模下实现相对直接，规模增大时需关注重复传输与临时缓冲。</li>
+<li><strong>AllToAll 与 MC²</strong>　按专家目的地交换数据。普通 MC² 的分发和合并分别由专用算子处理。融合路径还可能用 dispatch_ffn_combine 或 dispatch_gmm_combine_decode 串联专家计算，力求让不同数据块的计算与通信重叠。</li>
+<li><strong>Shared Expert 多流边界</strong>　<a href="https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Thinking/blob/main/config.json">模型配置</a> 中 shared_expert_intermediate_size=0。<a href="https://github.com/vllm-project/vllm/blob/v0.19.0/vllm/model_executor/models/qwen3_moe.py#L183-L207">上游构造</a> 不创建共享专家。<a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/ops/fused_moe/fused_moe.py#L570-L580">Ascend 对应分支</a> 要求 has_shared_experts。不能用共享专家与路由专家并行解释标准 Omni 的收益。</li>
+</ul>
+<p><strong>示意</strong>　若计算 5 ms、通信 3 ms，串行为 8 ms，重叠 2 ms 后墙钟时间为 6 ms。继续把两个 stream 的耗时直接相加仍会得到 8 ms。多卡要对齐同一步，比较最晚进入通信的 rank、每卡专家行数和下游开始时间。如果某卡 GMM 更晚结束，优先检查负载偏斜。若同步进入仍耗时长，再排查消息量与链路。</p>
+<details><summary>A2 / A3 通信决策　·　ascend_forward_context.py</summary><pre><code><i>253</i>         "moe_quantize",
+<i>254</i>         getattr(vllm_config.model_config.hf_text_config, "quantize", None),
+<i>255</i>     )
+<i>256</i> 
+<i>257</i>     if not vllm_config.parallel_config.enable_expert_parallel or get_ep_group().world_size == 1:
+<i>258</i>         moe_comm_type = MoECommType.ALLGATHER
+<i>259</i>     elif soc_version in {AscendDeviceType.A2}:
+<i>260</i>         num_experts = vllm_config.model_config.get_num_experts()
+<i>261</i>         ep_world_size = (
+<i>262</i>             vllm_config.parallel_config.world_size_across_dp // vllm_config.parallel_config.pipeline_parallel_size
+<i>263</i>         )
+<i>264</i>         num_experts_per_device = num_experts // ep_world_size
+<i>265</i>         if num_experts_per_device &lt;= 24 and ep_world_size &gt;= 16 and num_tokens &lt;= mc2_tokens_capacity:
+<i>266</i>             moe_comm_type = MoECommType.MC2
+<i>267</i>         else:
+<i>268</i>             moe_comm_type = MoECommType.ALLGATHER
+<i>269</i> 
+<i>270</i>     elif soc_version in {AscendDeviceType.A3}:
+<i>271</i>         # TODO: drop the EP-size guard when dispatch_ffn_combine supports larger EP sizes
+<i>272</i>         # TODO: drop speculative method guard when dispatch_gmm_combine_decode supports w16a16
+<i>273</i>         fused_mc2_enable = envs_ascend.VLLM_ASCEND_ENABLE_FUSED_MC2
+<i>274</i>         dispatch_ffn_combine_enable = get_ep_group().world_size &lt;= 32 and (not is_draft_model)
+<i>275</i>         if num_tokens &lt;= mc2_tokens_capacity:
+<i>276</i>             fused_decode_enable = fused_mc2_enable
+<i>277</i>             if envs_ascend.VLLM_ASCEND_ENABLE_FUSED_MC2 == 1:
+<i>278</i>                 fused_decode_enable = fused_mc2_enable and dispatch_ffn_combine_enable
+<i>279</i>             elif envs_ascend.VLLM_ASCEND_ENABLE_FUSED_MC2 == 2:
+<i>280</i>                 fused_decode_enable = (
+<i>281</i>                     fused_mc2_enable
+<i>282</i>                     and speculative_enable_dispatch_gmm_combine_decode(vllm_config)
+<i>283</i>                     and quant_type == "w8a8_dynamic"
+<i>284</i>                 )
+<i>285</i>             moe_comm_type = MoECommType.FUSED_MC2 if fused_decode_enable else MoECommType.MC2
+<i>286</i>         else:
+<i>287</i>             fused_prefill_enable = fused_mc2_enable
+<i>288</i>             if envs_ascend.VLLM_ASCEND_ENABLE_FUSED_MC2 == 1:
+<i>289</i>                 fused_prefill_enable = fused_mc2_enable and dispatch_ffn_combine_enable
+<i>290</i>             elif envs_ascend.VLLM_ASCEND_ENABLE_FUSED_MC2 == 2:
+<i>291</i>                 fused_prefill_enable = False
+<i>292</i>             moe_comm_type = MoECommType.FUSED_MC2 if fused_prefill_enable else MoECommType.ALLTOALL</code></pre></details><details><summary>版本对照　ops/fused_moe/moe_comm_method.py</summary><pre><code><span class="del">--- 0.18.0
+</span><span class="add">+++ 0.19.0
+</span><span class="range">@@ -289,2 +289,4 @@
+</span><span class="">                 scale2=fused_experts_input.weights.w2_scale,
+</span><span class="add">+                bias1=fused_experts_input.weights.w1_scale_bias,
+</span><span class="add">+                bias2=fused_experts_input.weights.w2_scale_bias,
+</span><span class="">                 probs=fused_experts_input.topk_weights.to(torch.float32),
+</span></code></pre></details><details><summary>版本对照　ops/fused_moe/token_dispatcher.py</summary><pre><code><span class="del">--- 0.18.0
+</span><span class="add">+++ 0.19.0
+</span><span class="range">@@ -152,3 +152,6 @@
+</span><span class="">         # - Legacy int communication quantization uses quant_mode=2.
+</span><span class="del">-        # - A5 MXFP8 communication uses quant_mode=4.
+</span><span class="add">+        # - A5 MXFP communication uses quant_mode=4 only for dispatch-enabled
+</span><span class="add">+        #   MXFP paths (currently MXFP8).
+</span><span class="add">+        # - MXFP4 keeps quant_mode=0 which means that activations are quantized in
+</span><span class="add">+        #   the MoE MLP path instead of during MC2 dispatch.
+</span><span class="">         if comm_quant_mode is not None:
+</span><span class="range">@@ -187,3 +190,9 @@
+</span><span class="">             )
+</span><span class="del">-        if self.a5_need_extra_args and token_dispatch_input.quant.is_mxfp:
+</span><span class="add">+        # Only dispatch-enabled MXFP paths pass y_dtype through MC2. MXFP4
+</span><span class="add">+        # keeps dispatch unquantized and quantizes again inside the MLP path.
+</span><span class="add">+        if (
+</span><span class="add">+            self.a5_need_extra_args
+</span><span class="add">+            and token_dispatch_input.quant.is_mxfp
+</span><span class="add">+            and token_dispatch_input.quant.dispatch_with_quant
+</span><span class="add">+        ):
+</span><span class="">             y_dtype = torch.float8_e4m3fn
+</span><span class="range">@@ -227,2 +236,7 @@
+</span><span class="">         ) = output[0:7]
+</span><span class="add">+
+</span><span class="add">+        # The dispatch operator may still return a non-None dynamic_scale when
+</span><span class="add">+        # quant_mode=0. Clear it for unquantized dispatch paths such as MXFP4.
+</span><span class="add">+        if not token_dispatch_input.quant.dispatch_with_quant:
+</span><span class="add">+            dynamic_scale = None
+</span><span class=""> 
+</span></code></pre></details></section><section id="s9"><em>第 09 节</em><h2>异步调度与 KV 容量如何影响服务</h2><h3>异步投机解码</h3>
+<p>投机解码每轮接受的草稿 token 数会变化。若 CPU 先等真实数量再准备后续输入，设备可能出现空档。新版中，<a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/worker/model_runner_v1.py#L940-L975">运行器</a> 先按乐观长度准备，在设备端修正，需要 CPU 长度的后端异步复制回主机并记录 Event，到 <a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/worker/model_runner_v1.py#L2356-L2361">构造注意力元数据</a> 时再等待。M-RoPE 位置还要跟着修正。</p>
+<p>可以隐藏的只有复制和其他有效工作重叠的部分。若 Event 之后紧接着等待，收益就有限。<a href="https://github.com/vllm-project/vllm-ascend/pull/7640">#7640</a> 作者当时也注明尚未看到性能改善。</p>
+<h3>图捕获与 KV Cache 预算</h3>
+<p><a href="https://github.com/vllm-project/vllm-ascend/blob/a098a07ab39e6cf8de0d4267e25774ec4536be97/vllm_ascend/worker/worker.py#L497-L529">worker.py</a> 在捕获后记录图池实际占用，分开核算权重、激活峰值和非 Torch 开销，并留 150 MiB 缓冲给出后续启动建议。显式指定 KV 字节数时仍会进行模型 profile_run。观察模型启动日志、可用 KV block、抢占率、并发和 P99。该变化改善内存预算判断，无法保证当前进程自动增加 KV 容量。</p>
+<details><summary>异步复制与记录事件　·　model_runner_v1.py</summary><pre><code><i>945</i>         # were accepted). Sync the corrected values back to CPU so that NPU
+<i>946</i>         # attention backends (which use _seq_lens_cpu) get the right values.
+<i>947</i>         # Use non_blocking copy to pinned memory and record an event;
+<i>948</i>         # _build_attention_metadata will synchronize before reading.
+<i>949</i>         if (
+<i>950</i>             self._needs_seq_lens_cpu_sync
+<i>951</i>             and self.use_async_spec_decode
+<i>952</i>             and self.valid_sampled_token_count_gpu is not None
+<i>953</i>             and prev_req_id_to_index
+<i>954</i>         ):
+<i>955</i>             self.optimistic_seq_lens_cpu[:num_reqs].copy_(
+<i>956</i>                 self.seq_lens[:num_reqs], non_blocking=True
+<i>957</i>             )
+<i>958</i>             if self._seq_lens_cpu_event is None:
+<i>959</i>                 self._seq_lens_cpu_event = torch.npu.Event()
+<i>960</i>             self._seq_lens_cpu_event.record()
+<i>961</i>             self._seq_lens_cpu_event_pending = True
+<i>962</i>         else:
+<i>963</i>             self._seq_lens_cpu_event_pending = False</code></pre></details><details><summary>图池与 KV 预算　·　worker.py</summary><pre><code><i>497</i>         npugraph_memory_bytes = 0
+<i>498</i>         if not self.model_config.enforce_eager:
+<i>499</i>             npugraph_memory_bytes = self.model_runner.capture_model()
+<i>500</i> 
+<i>501</i>         # Suggest an optimal --kv-cache-memory value for future runs.
+<i>502</i>         # Only emitted when we ran full profiling (kv_cache_memory_bytes was not
+<i>503</i>         # pre-specified) so that peak_activation_memory etc. are available.
+<i>504</i>         # non_kv_memory already includes NPU graph memory, so the suggestion
+<i>505</i>         # accounts for all measured memory categories. A 150 MiB buffer is kept
+<i>506</i>         # because memory_profiling may slightly underestimate non-torch
+<i>507</i>         # allocations (ACL context, HCCL buffers, driver layer, etc.).
+<i>508</i>         if self.cache_config.kv_cache_memory_bytes is None and hasattr(self, "peak_activation_memory"):
+<i>509</i>             redundancy_buffer = 150 * (1 &lt;&lt; 20)  # 150 MiB safety margin
+<i>510</i>             non_kv_memory = (
+<i>511</i>                 self.model_runner.model_memory_usage
+<i>512</i>                 + self.peak_activation_memory
+<i>513</i>                 + self.non_torch_memory
+<i>514</i>                 + npugraph_memory_bytes
+<i>515</i>             )
+<i>516</i>             suggested_to_requested = int(self.requested_memory) - non_kv_memory - redundancy_buffer
+<i>517</i>             suggested_to_gpu_limit = int(self.init_snapshot.free_memory) - non_kv_memory - redundancy_buffer
+<i>518</i>             msg = (</code></pre></details></section><section id="s10"><em>第 10 节</em><h2>现场解读 Profiling 的顺序</h2><p><strong>把报告停在同一批次、同一个 rank。</strong> 先确认模型、卡型、包版本、精度、并行规模和输入。汇总表用于筛选，时间线用于判断因果。算子名称受 CANN、torch_npu、编译模式和图融合影响，下表是搜索线索。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>报告线索</th>
+<th>先分辨</th>
+<th>下一步对照</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pad、Slice、Contiguous</td>
+<td>每头 72→128、音频补齐还是普通布局转换</td>
+<td>固定视频帧数与分辨率，查输入 shape 和调用栈</td>
+</tr>
+<tr>
+<td>Memcpy D2H、StreamSync</td>
+<td>音频每层长度、采样回传还是解码元数据</td>
+<td>对齐 32 层周期与 CPU 等待，比较纯文本和音频</td>
+</tr>
+<tr>
+<td>FlashAttention、FusedInferAttentionScore、PagedAttention</td>
+<td>编码、Prefill 或 Decode</td>
+<td>固定输出，改变上下文和模态长度</td>
+</tr>
+<tr>
+<td>RMSNorm、Rotary、AddRmsNorm</td>
+<td>Q/K 归一化还是残差归一化</td>
+<td>查融合前后整段和编译日志</td>
+</tr>
+<tr>
+<td>GroupedMatmul、SwiGLU、DynamicQuant</td>
+<td>精度、专家行数、第一组与第二组投影</td>
+<td>固定 batch 和精度，对比整段含重排的 MLP</td>
+</tr>
+<tr>
+<td>HCCL、DistributeDispatch、Combine</td>
+<td>TP 归约或 EP 分发，通信等待还是负载不均</td>
+<td>对齐多卡开始和结束时间，查未被覆盖的部分</td>
+</tr>
+</tbody>
+</table></div>
+<h3>在工位离线核对版本</h3>
+<p>下面的命令只读取当前 Python 环境。先运行在实际推理容器中。安装包可能采用内部回移补丁，包版本相同也应核对源码。查到符号只能证明该实现存在，运行时是否命中仍以调用栈和时间线为准。</p>
+<pre><code class="language-bash">python -m pip show vllm vllm-ascend torch torch-npu transformers
+python - &lt;&lt;'PY'
+from importlib.util import find_spec
+from pathlib import Path
+root = Path(find_spec("vllm_ascend").origin).parent
+checks = {
+    "ops/mm_encoder_attention.py": ["npu_fusion_attention(", "DeviceOperator.npu_flash_attention(", "torch.diff("],
+    "device/device_op.py": ["_npu_flash_attention_unpad("],
+    "worker/pcp_utils.py": ["gather_mm_embeddings_for_pcp"],
+    "ascend_forward_context.py": ["num_experts_per_device &lt;=", "MoECommType.MC2"],
+    "compilation/passes/allreduce_rmsnorm_fusion_pass.py": ["maybe_chunk_residual", "compile_range.start"],
+}
+for rel, keys in checks.items():
+    path = root / rel
+    if not path.is_file():
+        print(rel, "missing")
+        continue
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.lstrip().startswith("#") and any(k in line for k in keys):
+            print(rel, n, line.strip())
+PY
+</code></pre>
+<h3>结尾与答疑</h3>
+<p><strong>哪些能叫版本收益？</strong>　固定卡型、卡数、CANN、驱动、模型权重、精度、输入、输出、并发与缓存状态。记录随版本必须升级的依赖。对比同配置两套栈，随后在同一版本单独切换一个特性。预热、重复测试，用关闭 Profiling 的数据报告端到端 TTFT、TPOT、吞吐和 P99。工具采集结果用于解释原因。每次检查多模态输出质量。</p>
+</section></article></main></details></div><script>
+const $=id=>document.getElementById(id),nav=[...document.querySelectorAll("aside a")],sections=[...document.querySelectorAll("section")];
+let index=0;
+function update(){index=Math.max(0,sections.filter(s=>s.getBoundingClientRect().top<innerHeight*.35).length-1);nav.forEach((a,i)=>a.classList.toggle('on',i===index))}
+addEventListener('scroll',update); update();
+function resize(w){const target=sections[index];document.body.classList.toggle('wide',w);if(!w)layout();target.scrollIntoView()}
+$('wide').onclick=()=>resize(true);$('back').onclick=()=>resize(false);
+addEventListener('keydown',e=>{if(!$('extra').open||(!document.body.classList.contains('wide')&&scrollY<$('overview').offsetHeight*.65))return;if(e.key==='Escape'&&document.body.classList.contains('wide'))resize(false);if(['SELECT','INPUT'].includes(e.target.tagName))return;
+if(!document.body.classList.contains('wide')&&scrollY<$('overview').offsetHeight*.65&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();if(e.key==='ArrowRight')sections[0].scrollIntoView();return}
+if(index===0&&e.key==='ArrowLeft'&&!document.body.classList.contains('wide')){e.preventDefault();scrollTo(0,0);return}if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();sections[Math.max(0,Math.min(9,index+(e.key==='ArrowLeft'?-1:1)))].scrollIntoView()}});
+function choose(s,n,c){return n===1?'ALLGATHER':s==='A2'?(n>=16&&128/n<=24&&c?'MC²':'ALLGATHER'):(c?'MC²':'ALLTOALL')}
+function compute(){let s=$('soc').value,n=+$('ep').value,c=$('cap').selectedIndex===0;$('comm').textContent=choose(s,n,c)+'　·　每卡 '+(128/n)+' 个专家。'+(n===1?'EP 组为 1。':s==='A2'?(n<16?'EP 规模低于 16。':c?'三个门槛均满足。':'超过 MC² 容量。'):c?'A3 容量内，按默认未融合配置。':'A3 超过 MC² 容量。')}
+for(const id of ['soc','ep','cap'])$(id).onchange=compute;compute();
+
+let current=0;
+function showView(i){
+ if(document.body.classList.contains('wide')){document.body.classList.remove('wide');layout()}
+ current=Math.min(6,Math.max(0,i));
+ document.querySelectorAll('#sheet .view').forEach((el,j)=>el.hidden=j!==current);
+ document.querySelectorAll('#topbar nav button').forEach((e,j)=>e.classList.toggle('sel',j===current));
+ const active=document.querySelector('#topbar .sel');const rail=active.parentElement;
+ if(active.offsetLeft<rail.scrollLeft||active.offsetLeft+active.offsetWidth>rail.scrollLeft+rail.clientWidth)rail.scrollLeft=active.offsetLeft-rail.offsetLeft-6;
+ scrollTo(0,0);
+}
+document.querySelectorAll('[data-go]').forEach(el=>{
+ el.onclick=()=>showView(+el.dataset.go);
+ if(el.tagName!=='BUTTON')el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showView(+el.dataset.go)}}
+});
+const targetCodes=['code1','code1','mmcode','code3','code4','code5','code6'];
+$('see').onclick=e=>{e.preventDefault();let box=$(targetCodes[current]);box.open=true;box.scrollIntoView()};
+addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||['SELECT','INPUT'].includes(e.target.tagName)||scrollY>$('overview').offsetHeight*.65||document.body.classList.contains('wide'))return;
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();showView(current+(e.key==='ArrowRight'?1:-1))}
+ else if(/^[0-6]$/.test(e.key))showView(+e.key);
+});
+document.querySelector('#topbar nav button').classList.add('sel');
+$('extra').ontoggle=()=>{if(!$('extra').open)document.body.classList.remove('wide');layout();update()};function layout(){let s=Math.max(900,$('overview').clientWidth)/1280;$('sheet').style.transform='scale('+s+')';$('overview').style.height=(Math.ceil(665*s)+($('overview').clientWidth<900?18:0))+'px'}
+function track(){document.body.classList.toggle('below',scrollY>=$('overview').offsetHeight*.7)}
+$('home').onclick=()=>{document.body.classList.remove('wide');layout();showView(0)};
+$('extra').after($('home'));addEventListener('resize',layout);addEventListener('scroll',track);addEventListener('beforeprint',layout);addEventListener('afterprint',layout);layout();track();
+document.querySelectorAll('.expand7').forEach(btn=>btn.onclick=()=>{let open=btn.closest('details').classList.toggle('full7');btn.textContent=open?'只看关键行':'展开完整片段';btn.setAttribute('aria-pressed',String(open))});$('ab').onclick=e=>{e.preventDefault();$('field8').open=true;$('field8').scrollIntoView()};
+document.querySelectorAll('#field8 tbody tr').forEach(row=>{const [a,b]=row.querySelectorAll('input');function compare(){const x=a.valueAsNumber,y=b.valueAsNumber;row.lastElementChild.textContent=!(x>0&&y>=0)?(x===0?'基线为零，无法计算':'待录入'):(x===y?'持平':(y>x?'增加 ':'减少 ')+(100*Math.abs(y-x)/x).toFixed(2)+'%')}a.oninput=b.oninput=compare});
+</script></body></html>
